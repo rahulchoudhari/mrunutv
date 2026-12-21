@@ -92,3 +92,7 @@ This runs `assembleRelease` and installs the APK. Without a release key it signs
 ### How catalog sync works
 
 Live TV, Movies and Series are saved on the device after each sync. The next sync runs 12 hours after the last successful one (WorkManager, network required), or when you press Sync. Each sync first asks the server whether the catalog changed, skips catalogs whose content is identical, and otherwise compares the new list with the saved one, marking new titles for 3 days. WorkManager 2.10.5 is used to keep the API 22 minimum.
+
+## License
+
+MrunuTV is free and was made for fun. It's released under the [MIT License](LICENSE): anyone can use, copy, change and share it, with no warranty. It contains no channels or other content; you bring your own IPTV provider and are responsible for using it lawfully.
