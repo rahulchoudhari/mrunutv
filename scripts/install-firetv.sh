@@ -22,7 +22,30 @@ done
 DEVICE="${TV_IP}:5555"
 PKG="com.mrunutv.player"
 
-command -v adb >/dev/null 2>&1 || { echo "adb not found. Install Android platform-tools first." >&2; exit 1; }
+# Use adb from PATH, the Android SDK, or a private copy in the project's .tools folder.
+# The private copy is Google's platform-tools, downloaded once; nothing is installed system-wide.
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TOOLS_DIR="$PROJECT_ROOT/.tools"
+if command -v adb >/dev/null 2>&1; then
+  ADB="$(command -v adb)"
+elif [[ -x "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb" ]]; then
+  ADB="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
+elif [[ -x "$TOOLS_DIR/platform-tools/adb" ]]; then
+  ADB="$TOOLS_DIR/platform-tools/adb"
+else
+  case "$(uname -s)" in
+    Darwin) OS=darwin ;;
+    Linux) OS=linux ;;
+    *) echo "Unsupported system for the automatic adb download. Install Android platform-tools." >&2; exit 1 ;;
+  esac
+  echo "adb not found. Downloading Google's platform-tools into $TOOLS_DIR (about 15 MB, once) ..."
+  mkdir -p "$TOOLS_DIR"
+  curl -fL -o "$TOOLS_DIR/platform-tools.zip" "https://dl.google.com/android/repository/platform-tools-latest-${OS}.zip"
+  unzip -q -o "$TOOLS_DIR/platform-tools.zip" -d "$TOOLS_DIR"
+  rm -f "$TOOLS_DIR/platform-tools.zip"
+  ADB="$TOOLS_DIR/platform-tools/adb"
+fi
+adb() { "$ADB" "$@"; }
 
 if [[ -z "$APK_PATH" ]]; then
   [[ -n "${MRUNUTV_REPO:-}" ]] || { echo "Give an APK path, or set MRUNUTV_REPO=owner/repo to download the latest release." >&2; exit 1; }

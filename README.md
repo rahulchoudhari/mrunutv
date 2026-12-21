@@ -134,4 +134,6 @@ GitHub's servers can't reach a Fire TV on your home network, so GitHub builds th
 
 A private repo needs the GitHub CLI (`gh auth login`) for the download.
 
+The install scripts need only adb. If it isn't on the computer, they download Google's platform-tools once into the project's `.tools` folder and use it from there; nothing is installed system-wide. Building needs nothing on your computer, because the GitHub workflow installs Java 17, the Android SDK and Gradle on each run.
+
 The release key is different from the debug key used by earlier builds, so the first release install has to replace the old app: add `--fresh` (or `-Fresh` on Windows). That clears the app's saved provider, favourites and resume points once. Local `assembleRelease` builds without `MRUNUTV_KEYSTORE` set fall back to the debug key; to sign locally with the release key, put the four `MRUNUTV_*` values (with `MRUNUTV_KEYSTORE` as the path to the `.jks`) in `~/.gradle/gradle.properties`, never in the project.

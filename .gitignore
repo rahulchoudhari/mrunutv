@@ -1,0 +1,13 @@
+# Build output
+build/
+.gradle/
+*.apk
+local.properties
+.idea/
+*.iml
+# Signing keys stay off GitHub
+*.jks
+*.keystore
+*.b64
+# Private adb download made by the install scripts
+.tools/

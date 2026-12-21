@@ -15,10 +15,25 @@ $ErrorActionPreference = "Stop"
 $Device = "${TvIp}:5555"
 $Pkg = "com.mrunutv.player"
 
-if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
-    $sdkAdb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
-    if (Test-Path $sdkAdb) { Set-Alias adb $sdkAdb } else { throw "adb not found. Install Android platform-tools first." }
+# Use adb from PATH, the Android SDK, or a private copy in the project's .tools folder.
+# The private copy is Google's platform-tools, downloaded once; nothing is installed system-wide.
+$ToolsDir = Join-Path (Split-Path -Parent $PSScriptRoot) ".tools"
+$cmd = Get-Command adb -ErrorAction SilentlyContinue
+$sdkAdb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
+$localAdb = Join-Path $ToolsDir "platform-tools\adb.exe"
+if ($cmd) { $AdbExe = $cmd.Source }
+elseif (Test-Path $sdkAdb) { $AdbExe = $sdkAdb }
+elseif (Test-Path $localAdb) { $AdbExe = $localAdb }
+else {
+    Write-Host "adb not found. Downloading Google's platform-tools into $ToolsDir (about 15 MB, once) ..."
+    New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
+    $zip = Join-Path $ToolsDir "platform-tools.zip"
+    Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $zip
+    Expand-Archive -Path $zip -DestinationPath $ToolsDir -Force
+    Remove-Item $zip
+    $AdbExe = $localAdb
 }
+function adb { & $AdbExe @args }
 
 if (-not $Apk) {
     if (-not $Repo) { throw "Give -Apk, or -Repo owner/repo to download the latest release." }
