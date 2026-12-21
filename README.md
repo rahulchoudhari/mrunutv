@@ -125,7 +125,7 @@ GitHub's servers can't reach a Fire TV on your home network, so GitHub builds th
 
 1. Make the signing key once, on your own computer: `./scripts/create-release-key.sh`. Keep the `.jks` file and its password safe; every update must be signed with the same key.
 2. In the GitHub repo, open Settings > Secrets and variables > Actions and add `MRUNUTV_KEYSTORE_BASE64`, `MRUNUTV_KEYSTORE_PASSWORD`, `MRUNUTV_KEY_ALIAS` and `MRUNUTV_KEY_PASSWORD` (the script prints what goes in each).
-3. Push a tag to publish a release: `git tag v23.0 && git push origin v23.0`. The workflow attaches `MrunuTV.apk` to the GitHub Release. Running the workflow by hand from the Actions tab attaches the APK to the run instead.
+3. Push to main. Every push (except README-only changes) builds a signed `MrunuTV.apk` and publishes it as a new GitHub Release (v23.0.<build number>) marked Latest. A tag such as `v24.0` makes a release with that exact version. Change `BASE_VERSION` in the workflow when you start a new major version.
 4. Install on the Fire TV:
    - Mac or Linux: `MRUNUTV_REPO=owner/repo ./scripts/install-firetv.sh <fire-tv-ip>`
    - Windows: `.\scripts\install-firetv.ps1 -TvIp <fire-tv-ip> -Repo owner/repo`
