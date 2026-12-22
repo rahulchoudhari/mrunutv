@@ -73,10 +73,19 @@ HINT
   exit 1
 fi
 
+echo "Stopping any running instance ..."
 adb -s "$DEVICE" shell am force-stop "$PKG" || true
-if [[ $FRESH -eq 1 ]]; then adb -s "$DEVICE" uninstall "$PKG" || true; fi
+if [[ $FRESH -eq 1 ]]; then
+  echo "Uninstalling existing app (--fresh) ..."
+  adb -s "$DEVICE" uninstall "$PKG" || true
+fi
 
-if ! RESULT="$(adb -s "$DEVICE" install -r "$APK_PATH" 2>&1)"; then
+APK_SIZE="$(du -h "$APK_PATH" | cut -f1 | tr -d '[:space:]')"
+echo "Pushing and installing the APK (${APK_SIZE}); this can take 30-60 seconds ..."
+# Some adb versions exit 0 even when the install fails, so check the output as well.
+INSTALL_OK=1
+RESULT="$(adb -s "$DEVICE" install -r "$APK_PATH" 2>&1)" || INSTALL_OK=0
+if [[ $INSTALL_OK -eq 0 ]] || grep -qE "^Failure|INSTALL_FAILED" <<<"$RESULT"; then
   echo "$RESULT" >&2
   if grep -q "INSTALL_FAILED_UPDATE_INCOMPATIBLE\|signatures do not match" <<<"$RESULT"; then
     echo "The app on the TV was signed with a different key. Run again with --fresh to replace it (this clears its saved settings)." >&2
@@ -84,5 +93,6 @@ if ! RESULT="$(adb -s "$DEVICE" install -r "$APK_PATH" 2>&1)"; then
   exit 1
 fi
 echo "$RESULT"
+echo "Launching MrunuTV ..."
 adb -s "$DEVICE" shell am start -n "$PKG/.MainActivity"
 echo "MrunuTV is installed and open on the Fire TV."
