@@ -272,6 +272,8 @@ class MainActivity : ComponentActivity() {
             preloadAllCaches()
             refreshAccount()
             scheduleAutoSyncIfNeeded()
+            // A provider set from the install script has nothing saved yet, so start its first sync.
+            if (!repo.hasCache(credsState, ContentType.LIVE)) loadSection(ContentType.LIVE, true)
         }
     }
 

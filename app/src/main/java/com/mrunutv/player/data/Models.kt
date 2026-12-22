@@ -117,4 +117,13 @@ data class XtreamCredentials(
 ) {
     val isConfigured: Boolean
         get() = host.isNotBlank() && username.isNotBlank() && password.isNotBlank()
+
+    companion object {
+        /** Adds http:// when no scheme was given and drops trailing slashes. */
+        fun normalizeHost(raw: String): String {
+            val host = raw.trim().trimEnd('/')
+            val hasScheme = host.startsWith("http://", ignoreCase = true) || host.startsWith("https://", ignoreCase = true)
+            return if (hasScheme) host else "http://$host"
+        }
+    }
 }

@@ -1,5 +1,7 @@
 package com.mrunutv.player.ui
 
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27,9 +29,15 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.mrunutv.player.data.XtreamCredentials
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mrunutv.player.data.MediaDetails
@@ -1097,6 +1106,11 @@ private fun SearchResultRow(item: MediaItemUi, modifier: Modifier, onClick: () -
     }
 }
 
+/**
+ * Provider form, built for a TV remote. The remote moves between the fields without opening the
+ * keyboard; OK starts typing, and the keyboard's Next key goes straight on to the next field.
+ * Back steps out one level at a time (typing, then the form) so a stray press can't lose what was typed.
+ */
 @Composable
 private fun SourceDialog(
     initial: XtreamCredentials,
@@ -1110,36 +1124,95 @@ private fun SourceDialog(
     var preferTs by remember(initial) { mutableStateOf(initial.preferTsForLive) }
     var showPassword by remember { mutableStateOf(false) }
 
+    var editingField by remember { mutableStateOf<Int?>(null) }
+    // The field the keyboard was last open for, until the remote moves somewhere else.
+    var lastEdited by remember { mutableStateOf<Int?>(null) }
+    var lastBackAtMs by remember { mutableLongStateOf(0L) }
+    val fields = remember { List(3) { FocusRequester() } }
+    val saveButton = remember { FocusRequester() }
+    val cancelButton = remember { FocusRequester() }
+    var saveFocused by remember { mutableStateOf(false) }
+    var cancelFocused by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val complete = host.isNotBlank() && user.isNotBlank() && pass.isNotBlank()
+    val changed = host != initial.host || user != initial.username ||
+        pass != initial.password || preferTs != initial.preferTsForLive
+
+    fun edit(index: Int) {
+        lastEdited = index
+        editingField = index
+    }
+    fun focusOn(target: FocusRequester) {
+        editingField = null
+        lastEdited = null
+        scope.launch { target.requestFocusSafely() }
+    }
+    fun focusButtons() = focusOn(if (complete) saveButton else cancelButton)
+
+    LaunchedEffect(Unit) { fields[0].requestFocusSafely() }
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
         containerColor = SurfaceCard,
         title = { Text(if (firstRun) "Welcome to MrunuTV" else "Edit Xtream Source", color = Color.White) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Inside the dialog's content, so this runs before the dialog's own Back handling.
+            // The Fire TV keyboard closes on Back and also passes it on, by which time the field may
+            // have lost focus, so go by the last edited field and ignore a repeat of the same press.
+            BackHandler {
+                val now = SystemClock.uptimeMillis()
+                val repeated = now - lastBackAtMs < 400L
+                lastBackAtMs = now
+                val field = editingField ?: lastEdited
+                when {
+                    repeated -> Unit
+                    field != null -> focusOn(fields[field])
+                    changed && !cancelFocused -> focusOn(cancelButton)
+                    else -> onDismiss()
+                }
+            }
+            // Scrolls so the field being typed in stays visible above the keyboard.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (firstRun) {
                     Text(
                         "Enter the server address, username and password from your IPTV provider. They're saved only on this device. You can change them later in Settings > Source.",
                         color = TextMuted, fontSize = 13.sp
                     )
                 }
-                OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text("Host URL") }, singleLine = true)
-                OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text("Username / ID") }, singleLine = true)
-                OutlinedTextField(
-                    value = pass,
-                    onValueChange = { pass = it },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (showPassword) "Hide password" else "Show password",
-                                tint = TextMuted
-                            )
-                        }
+                val field: @Composable (Int, String, String, KeyboardType, VisualTransformation, (String) -> Unit) -> Unit =
+                    { index, label, value, keyboardType, transformation, onChange ->
+                        TvFormField(
+                            value = value,
+                            onValueChange = onChange,
+                            label = label,
+                            requester = fields[index],
+                            editing = editingField == index,
+                            onStartEditing = { edit(index) },
+                            onFocusLost = { if (editingField == index) editingField = null },
+                            onImeNext = { if (index < fields.lastIndex) edit(index + 1) else focusButtons() },
+                            onImePrevious = { if (index > 0) edit(index - 1) else focusOn(fields[0]) },
+                            onMoveUp = { focusOn(fields[(index - 1).coerceAtLeast(0)]) },
+                            onMoveDown = { if (index < fields.lastIndex) focusOn(fields[index + 1]) else focusButtons() },
+                            imeAction = if (index < fields.lastIndex) ImeAction.Next else ImeAction.Done,
+                            keyboardType = keyboardType,
+                            visualTransformation = transformation
+                        )
                     }
-                )
+                field(0, "Host URL", host, KeyboardType.Uri, VisualTransformation.None) { host = it }
+                field(1, "Username / ID", user, KeyboardType.Text, VisualTransformation.None) { user = it }
+                field(
+                    2, "Password", pass, KeyboardType.Password,
+                    if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
+                ) { pass = it }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = showPassword, onCheckedChange = { showPassword = it })
+                    Text("Show password", color = Color.White)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = preferTs, onCheckedChange = { preferTs = it })
                     Text("Use .ts for Live TV (recommended)", color = Color.White)
@@ -1148,20 +1221,116 @@ private fun SourceDialog(
         },
         confirmButton = {
             Button(
-                enabled = host.isNotBlank() && user.isNotBlank() && pass.isNotBlank(),
+                enabled = complete,
                 onClick = {
-                    val cleanHost = host.trim().trimEnd('/').let {
-                        if (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)) it else "http://$it"
-                    }
-                    onSave(initial.copy(host = cleanHost, username = user.trim(), password = pass, preferTsForLive = preferTs))
+                    onSave(
+                        initial.copy(
+                            host = XtreamCredentials.normalizeHost(host),
+                            username = user.trim(),
+                            password = pass,
+                            preferTsForLive = preferTs
+                        )
+                    )
                 },
+                modifier = Modifier.focusRequester(saveButton).onFocusChanged { saveFocused = it.isFocused },
+                border = if (saveFocused) BorderStroke(2.dp, Color.White) else null,
                 colors = ButtonDefaults.buttonColors(containerColor = AccentTeal, contentColor = Color(0xFF061022))
             ) { Text("Save & Reload") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRequester(cancelButton).onFocusChanged { cancelFocused = it.isFocused },
+                border = if (cancelFocused) BorderStroke(2.dp, Color.White) else null
+            ) { Text("Cancel", color = Color.White) }
         }
     )
+}
+
+/** A form field that opens the keyboard only after OK, like [TvSearchField]. */
+@Composable
+private fun TvFormField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    requester: FocusRequester,
+    editing: Boolean,
+    onStartEditing: () -> Unit,
+    onFocusLost: () -> Unit,
+    onImeNext: () -> Unit,
+    onImePrevious: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    imeAction: ImeAction,
+    keyboardType: KeyboardType,
+    visualTransformation: VisualTransformation
+) {
+    var wrapperFocused by remember { mutableStateOf(false) }
+    var fieldHadFocus by remember { mutableStateOf(false) }
+    val fieldRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(editing) {
+        if (editing) {
+            fieldRequester.requestFocusSafely()
+            keyboard?.show()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .focusRequester(requester)
+            .onFocusChanged { wrapperFocused = it.isFocused }
+            .clickable(enabled = !editing, onClick = onStartEditing)
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = editing,
+            singleLine = true,
+            label = { Text(label) },
+            visualTransformation = visualTransformation,
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = keyboardType,
+                imeAction = imeAction
+            ),
+            keyboardActions = KeyboardActions(
+                onNext = { onImeNext() },
+                onDone = { onImeNext() },
+                onPrevious = { onImePrevious() }
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(fieldRequester)
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        fieldHadFocus = true
+                    } else if (fieldHadFocus) {
+                        fieldHadFocus = false
+                        onFocusLost()
+                    }
+                }
+                // Up and Down reach the field once the keyboard is closed; use them to change field.
+                .onPreviewKeyEvent { event ->
+                    val move = when (event.key) {
+                        Key.DirectionUp -> onMoveUp
+                        Key.DirectionDown -> onMoveDown
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    if (event.type == KeyEventType.KeyDown) move()
+                    true
+                },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                disabledTextColor = Color.White,
+                focusedBorderColor = AccentTeal,
+                disabledBorderColor = if (wrapperFocused) AccentTeal else LocalLook.current.skin.border,
+                disabledLabelColor = if (wrapperFocused) AccentTeal else TextMuted
+            )
+        )
+    }
 }
 
 private fun formatClock(): String =

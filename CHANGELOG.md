@@ -9,6 +9,8 @@ Newest first. Installation steps are in the [README](README.md).
 - **Release builds on GitHub Actions** (`.github/workflows/release.yml`).
 - **Builds on every push to main:** each push makes a new GitHub Release (v23.0.<build number>) marked Latest, so the newest APK is always at `releases/latest/download/MrunuTV.apk`.
 - **Install scripts** for Mac/Linux and Windows take the Fire TV IP, download the latest release, download adb into `.tools/` when it is missing, and explain adb connection errors.
+- **Provider form works with the remote:** Up and Down move between the fields, OK opens the keyboard, and its Next key goes to the next field. Back goes to the previous field or steps out of the field, instead of closing the form and losing what you typed.
+- **Set the provider from the install script:** `--host`, `--user` and `--password` (`-ProviderHost`, `-ProviderUser`, `-ProviderPassword` on Windows).
 - `create-release-key.sh` finds Java from Android Studio or Homebrew when none is on the PATH.
 
 ## 22.5 Fixes and polish

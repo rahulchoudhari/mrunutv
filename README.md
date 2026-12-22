@@ -42,6 +42,18 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-firetv.ps1 -TvIp <fir
 
 The scripts need only `adb`. If the computer doesn't have it, they download Google's platform-tools once into the project's `.tools` folder; nothing is installed system-wide. The first time, the TV asks whether to allow debugging from the computer: choose **Always allow** and run the script again.
 
+**Set your provider at the same time** (optional), so you don't have to type it with the remote:
+
+```bash
+MRUNUTV_REPO=rahulchoudhari/mrunutv ./scripts/install-firetv.sh <fire-tv-ip> --host http://example.com:8080 --user myname
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-firetv.ps1 -TvIp <fire-tv-ip> -Repo rahulchoudhari/mrunutv -ProviderHost http://example.com:8080 -ProviderUser myname
+```
+
+The script asks for the password. To pass it as an argument, add `--password '...'` (Mac, Linux) or `-ProviderPassword '...'` (Windows); it then stays in your shell history.
+
 To install an APK you already downloaded, pass its path instead: `./scripts/install-firetv.sh <fire-tv-ip> ~/Downloads/MrunuTV.apk`
 
 ### 3. First launch
