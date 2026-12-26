@@ -91,7 +91,7 @@ If the install fails with "signatures do not match", the app on the TV was signe
 
 ### Releases are built by GitHub Actions
 
-Every push to `main` (except changes to `.md` files) runs `.github/workflows/release.yml`. The workflow installs Java 17, uses the runner's Android SDK and Gradle 8.11.1, builds a signed APK, and publishes it as a new GitHub Release named `v23.0.<build number>`, marked Latest. A tag such as `v24.0` makes a release with that exact version. Raise `BASE_VERSION` in the workflow when you start a new major version.
+A push to `main` that changes the app (`app/` or the Gradle build files) runs `.github/workflows/release.yml`. Changes to the README, CHANGELOG, website (`docs/`), scripts or the workflow itself don't make a release; to build anyway, run the workflow from the **Actions** tab. The workflow installs Java 17, uses the runner's Android SDK and Gradle 8.11.1, builds a signed APK, and publishes it as a new GitHub Release named `v23.0.<build number>`, marked Latest. A tag such as `v24.0` makes a release with that exact version. Raise `BASE_VERSION` in the workflow when you start a new major version.
 
 GitHub's servers can't reach a TV on your home network, so installing always happens from the TV or from a computer at home.
 

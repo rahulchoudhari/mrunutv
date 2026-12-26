@@ -1,5 +1,6 @@
 # Builds a signed MrunuTV release APK and publishes it as the latest GitHub Release.
-#   - Every push to main makes a new release (v23.0.<build number>), marked Latest.
+#   - A push to main that changes the app (app/ or the Gradle build files) makes a new release
+#     (v23.0.<build number>), marked Latest. Docs, README and CHANGELOG changes don't.
 #   - A tag like v24.0 makes a release with that exact version.
 #   - It can also be run by hand from the Actions tab.
 # So the newest APK is always at:
@@ -12,9 +13,15 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
+    # Only changes that alter the APK make a new release. README, CHANGELOG, the website (docs/),
+    # scripts and this workflow don't; run it from the Actions tab when you need a build anyway.
+    # (Tags always build: GitHub doesn't apply path filters to tag pushes.)
+    paths:
+      - "app/**"
+      - "*.gradle.kts"
+      - "*.gradle"
+      - "gradle.properties"
+      - "gradle/**"
   workflow_dispatch:
 
 permissions:
