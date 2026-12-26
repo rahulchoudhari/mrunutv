@@ -90,6 +90,8 @@ class MainActivity : ComponentActivity() {
     private var largeText by mutableStateOf(false)
     private var browseOptions by mutableStateOf(BrowseOptions())
     private var recentSearches by mutableStateOf<List<String>>(emptyList())
+    // Settings > Languages; empty means every language.
+    private var preferredLanguages by mutableStateOf<Set<String>>(emptySet())
 
     // Catch-up sync (v22.1)
     private var newItemIds by mutableStateOf<Set<String>>(emptySet())
@@ -114,6 +116,7 @@ class MainActivity : ComponentActivity() {
         accentId = store.loadAccentId()
         largeText = store.loadLargeText()
         recentSearches = store.loadRecentSearches()
+        preferredLanguages = store.loadLanguages()
         newItemIds = store.loadNewItemIds()
 
         setContent {
@@ -281,6 +284,11 @@ class MainActivity : ComponentActivity() {
                         onHomePageChange = { homePage = it },
                         lastSection = lastSection,
                         onCheckUpdates = { checkForUpdate(manual = true) },
+                        preferredLanguages = preferredLanguages,
+                        onLanguagesChange = { langs ->
+                            preferredLanguages = langs
+                            store.saveLanguages(langs)
+                        },
                         onRemoveResume = { entry -> continueWatching = store.removeResumeEntry(entry) },
                         onAppearanceChange = { newSkin, newAccent, newLarge ->
                             skinId = newSkin

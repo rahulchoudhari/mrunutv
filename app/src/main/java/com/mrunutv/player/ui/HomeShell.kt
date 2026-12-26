@@ -86,6 +86,8 @@ internal fun HomeShell(
     onOpenSection: (ContentType) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenLanguages: () -> Unit,
+    languagesSummary: String,
     onOpenSource: () -> Unit,
     onSyncAll: () -> Unit,
     onResume: (ResumeEntry) -> Unit,
@@ -152,6 +154,8 @@ internal fun HomeShell(
                     HomePage.SETTINGS -> SettingsPage(
                         accountLines = accountLines,
                         onOpenAppearance = onOpenAppearance,
+                        onOpenLanguages = onOpenLanguages,
+                        languagesSummary = languagesSummary,
                         onOpenSource = onOpenSource,
                         onSyncAll = onSyncAll,
                         onCheckUpdates = onCheckUpdates
@@ -914,6 +918,8 @@ private fun ContinuePage(
 private fun SettingsPage(
     accountLines: List<String>,
     onOpenAppearance: () -> Unit,
+    onOpenLanguages: () -> Unit,
+    languagesSummary: String,
     onOpenSource: () -> Unit,
     onSyncAll: () -> Unit,
     onCheckUpdates: () -> Unit
@@ -926,26 +932,35 @@ private fun SettingsPage(
         PageTitle("Settings")
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             CategoryTile(
-                title = "Appearance", subtitle = "Skins, colors, text size", icon = Icons.Default.Palette,
+                title = "Appearance", subtitle = "Skins and colors", icon = Icons.Default.Palette,
                 colors = listOf(Color(0xFF3B2BC9), Color(0xFF6A4BF2)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onOpenAppearance
+            )
+            CategoryTile(
+                title = "Languages", subtitle = languagesSummary, icon = Icons.Default.Translate,
+                colors = listOf(Color(0xFF1E6FD9), Color(0xFF3FA2F7)), loading = false, modifier = Modifier.weight(1f),
+                onClick = onOpenLanguages
             )
             CategoryTile(
                 title = "Source", subtitle = "Xtream account", icon = Icons.Default.Dns,
                 colors = listOf(Color(0xFF0B7C80), Color(0xFF17A9A3)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onOpenSource
             )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             CategoryTile(
-                title = "Sync all", subtitle = "Live TV, Movies, Series", icon = Icons.Default.Sync,
+                title = "Sync all", subtitle = "Refresh all lists", icon = Icons.Default.Sync,
                 colors = listOf(Color(0xFFC8670C), Color(0xFFEE9A22)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onSyncAll
             )
             CategoryTile(
-                title = "Updates", subtitle = if (version.isNotBlank()) "Version $version  •  Check now" else "Check now",
+                title = "Updates", subtitle = if (version.isNotBlank()) "Version $version" else "Check now",
                 icon = Icons.Default.SystemUpdate,
                 colors = listOf(Color(0xFF8E2A9E), Color(0xFFD03A8C)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onCheckUpdates
             )
+            Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(22.dp))
         Text("Account", color = TextMuted, fontSize = 15.sp)

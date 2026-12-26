@@ -500,6 +500,7 @@ class PlaylistRepository(context: Context) {
                 // resume positions are stored by id. The old id included the item's position in
                 // the provider response, so any added/removed item shifted every later id.
                 val usedIds = HashSet<String>()
+                val languages = Languages.Detector()
                 while (reader.hasNext()) {
                     var streamId = ""
                     var name = ""
@@ -573,7 +574,8 @@ class PlaylistRepository(context: Context) {
                                 addedEpochSeconds = added,
                                 rating = (rating ?: rating5?.times(2.0))?.coerceAtMost(10.0),
                                 year = (year ?: yearFromTitle(name))?.takeIf { it in 1900..2100 },
-                                genre = genre
+                                genre = genre,
+                                language = languages.detect(name, resolvedCategory)
                             )
                         )
                     }

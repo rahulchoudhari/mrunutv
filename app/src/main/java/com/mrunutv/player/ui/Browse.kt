@@ -60,7 +60,9 @@ data class BrowseOptions(
     val rating: RatingFilter = RatingFilter.ANY,
     /** A single release year, or null for all years. */
     val year: Int? = null,
-    val genre: String? = null
+    val genre: String? = null,
+    /** Show only the languages chosen in Settings (titles with no language always show). */
+    val myLanguages: Boolean = true
 ) {
     val isFiltered: Boolean get() = rating != RatingFilter.ANY || year != null || genre != null
 }
@@ -106,13 +108,20 @@ internal fun BrowseFilterBar(
     genres: List<String>,
     showMovieFilters: Boolean,
     resultCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Shown on Movies and Series once languages are chosen in Settings. */
+    showLanguageChip: Boolean = false
 ) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (showLanguageChip) {
+            CycleChip(Icons.Default.Translate, "Languages", if (options.myLanguages) "Mine" else "All", options.myLanguages) {
+                onChange(options.copy(myLanguages = !options.myLanguages))
+            }
+        }
         CycleChip(Icons.Default.Sort, "Sort", options.sort.label, options.sort != SortMode.DEFAULT) {
             onChange(options.copy(sort = next(options.sort, SortMode.entries)))
         }

@@ -27,7 +27,9 @@ data class MediaItemUi(
     val addedEpochSeconds: Long = 0L,
     val rating: Double? = null,
     val year: Int? = null,
-    val genre: String? = null
+    val genre: String? = null,
+    /** From the title or category (see Languages); null when neither names one. */
+    val language: String? = null
 )
 
 /** Extra information shown on the movie and series detail pages. */

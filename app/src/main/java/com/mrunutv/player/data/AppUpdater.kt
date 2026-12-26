@@ -27,9 +27,16 @@ class AppUpdater(private val context: Context) {
     val installedVersion: String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 
+    /**
+     * A copy built on a computer for testing (debuggable, version "23.0"). It doesn't offer
+     * updates by itself, which would look like a real install being out of date.
+     */
+    private val isTestBuild: Boolean =
+        (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     /** True at most once a day, so starting the app doesn't call GitHub every time. */
     fun dailyCheckDue(now: Long = System.currentTimeMillis()): Boolean =
-        now - prefs.getLong(KEY_LAST_CHECK, 0L) >= CHECK_INTERVAL_MS
+        !isTestBuild && now - prefs.getLong(KEY_LAST_CHECK, 0L) >= CHECK_INTERVAL_MS
 
     /** The latest release if it is newer than this app, else null. Fails on network errors. */
     suspend fun checkForUpdate(): Result<AppUpdate?> = withContext(Dispatchers.IO) {

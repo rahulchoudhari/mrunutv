@@ -154,11 +154,14 @@ fun HomeScreen(
     lastSection: ContentType? = null,
     onResumeEntry: ((com.mrunutv.player.data.ResumeEntry) -> Unit)? = null,
     onCheckUpdates: () -> Unit = {},
-    onRemoveResume: (com.mrunutv.player.data.ResumeEntry) -> Unit = {}
+    onRemoveResume: (com.mrunutv.player.data.ResumeEntry) -> Unit = {},
+    preferredLanguages: Set<String> = emptySet(),
+    onLanguagesChange: (Set<String>) -> Unit = {}
 ) {
     // Opens by itself on first launch, when no provider has been entered yet.
     var showSetupDialog by remember { mutableStateOf(!credentials.isConfigured) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showLanguages by remember { mutableStateOf(false) }
     // The search screen hides while a detail page opened from it is showing, and comes back on Back.
     val searchVisible = showSearch && selectedSeries == null && selectedMovie == null
     var selectedSeason by remember(selectedSeries) { mutableStateOf<Int?>(null) }
@@ -204,8 +207,8 @@ fun HomeScreen(
 
     // Home screen data (v22.4)
     // Newest first, for the Recently Added rows and the banner (one sort per catalog change).
-    val recentMovies = remember(movieItems) { newestWithArt(movieItems) }
-    val recentSeries = remember(seriesItems) { newestWithArt(seriesItems) }
+    val recentMovies = remember(movieItems, preferredLanguages) { newestWithArt(movieItems, preferredLanguages) }
+    val recentSeries = remember(seriesItems, preferredLanguages) { newestWithArt(seriesItems, preferredLanguages) }
     // The banner alternates the three newest movies and the three newest series.
     val featured = remember(recentMovies, recentSeries) {
         val movies = recentMovies.take(3)
@@ -286,6 +289,8 @@ fun HomeScreen(
                 },
                 onOpenSearch = openSearch,
                 onOpenAppearance = { showAppearance = true },
+                onOpenLanguages = { showLanguages = true },
+                languagesSummary = if (preferredLanguages.isEmpty()) "All languages" else preferredLanguages.sorted().joinToString(", "),
                 onOpenSource = { showSetupDialog = true },
                 onSyncAll = {
                     onOpenSection(ContentType.LIVE, true)
@@ -463,12 +468,14 @@ fun HomeScreen(
                     null -> emptyList()
                 }
                 // Keep every provider category, in provider order, including zero-item categories.
-                val categories = remember(providerCategories, currentItems, favoriteIds, newItemIds) {
+                val categories = remember(providerCategories, currentItems, favoriteIds, newItemIds, preferredLanguages) {
                     val newCount = currentItems.count { it.id in newItemIds }
                     val newCategory = if (newCount > 0) listOf(com.mrunutv.player.data.CategoryUi(NEW_CATEGORY_ID, "New", newCount)) else emptyList()
                     val counts = currentItems.groupingBy { it.categoryId }.eachCount()
                     val providerIds = providerCategories.map { it.id }.toSet()
+                    // Categories in the chosen languages come first; the rest keep the provider's order.
                     val fromProvider = providerCategories.map { it.copy(itemCount = counts[it.id] ?: 0) }
+                        .sortedBy { if (preferredLanguages.isNotEmpty() && com.mrunutv.player.data.Languages.fromCategory(it.name) in preferredLanguages) 0 else 1 }
                     val fallback = currentItems
                         .filter { it.categoryId !in providerIds && it.category.isNotBlank() }
                         .distinctBy { it.categoryId }
@@ -482,8 +489,14 @@ fun HomeScreen(
                 // Match on category id, not display name: providers can repeat names, and a provider
                 // category literally called "All" or "Favorites" used to collide with the built-ins.
                 val genres = remember(currentItems) { topGenres(currentItems) }
-                val filtered = remember(currentItems, selectedCategoryId, sectionQuery, favoriteIds, browseOptions, newItemIds) {
+                // "Languages: Mine" applies to Movies and Series when nothing narrower is chosen;
+                // picking a category shows all of it, whatever its language.
+                val languageFilter = preferredLanguages.isNotEmpty() && browseOptions.myLanguages &&
+                    activeSection != ContentType.LIVE &&
+                    selectedCategoryId in setOf(ALL_CATEGORY_ID, FAVORITES_CATEGORY_ID, NEW_CATEGORY_ID)
+                val filtered = remember(currentItems, selectedCategoryId, sectionQuery, favoriteIds, browseOptions, newItemIds, languageFilter, preferredLanguages) {
                     val base = currentItems.filter { item ->
+                        if (languageFilter && item.language != null && item.language !in preferredLanguages) return@filter false
                         val catMatch = when (selectedCategoryId) {
                             ALL_CATEGORY_ID -> true
                             FAVORITES_CATEGORY_ID -> item.id in favoriteIds
@@ -542,7 +555,8 @@ fun HomeScreen(
                     genres = genres,
                     showMovieFilters = activeSection != ContentType.LIVE,
                     resultCount = filtered.size,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    showLanguageChip = preferredLanguages.isNotEmpty() && activeSection != ContentType.LIVE
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -718,11 +732,21 @@ fun HomeScreen(
             onStartEditingConsumed = { searchKeyboardOnOpen = false },
             restoreFocusId = restoreFocusId,
             onRestoreFocusHandled = onRestoreFocusHandled,
+            preferredLanguages = preferredLanguages,
             onLoadAll = {
                 onOpenSection(ContentType.LIVE, false)
                 onOpenSection(ContentType.MOVIE, false)
                 onOpenSection(ContentType.SERIES, false)
             }
+        )
+    }
+
+    if (showLanguages) {
+        LanguagesDialog(
+            items = remember(movieItems, seriesItems) { movieItems + seriesItems },
+            selected = preferredLanguages,
+            onChange = onLanguagesChange,
+            onDismiss = { showLanguages = false }
         )
     }
 
@@ -753,13 +777,17 @@ fun HomeScreen(
  * The newest titles that have a poster, for the home rows. A title the provider lists once per
  * language ("Show (Tamil)", "Show (Telugu)") appears once, as its newest version.
  */
-private fun newestWithArt(items: List<MediaItemUi>, limit: Int = 20): List<MediaItemUi> =
-    items.asSequence()
+private fun newestWithArt(items: List<MediaItemUi>, languages: Set<String> = emptySet(), limit: Int = 20): List<MediaItemUi> {
+    val newest = items.asSequence()
         .filter { !it.logoUrl.isNullOrBlank() }
         .sortedByDescending { it.addedEpochSeconds }
-        .distinctBy { baseTitle(it.title) }
-        .take(limit)
-        .toList()
+    // With languages chosen, Home shows only those. If none of them has anything, show everything.
+    if (languages.isNotEmpty()) {
+        val mine = newest.filter { it.language in languages }.distinctBy { baseTitle(it.title) }.take(limit).toList()
+        if (mine.isNotEmpty()) return mine
+    }
+    return newest.distinctBy { baseTitle(it.title) }.take(limit).toList()
+}
 
 private val bracketed = Regex("""\([^)]*\)|\[[^\]]*]""")
 
@@ -950,6 +978,7 @@ private fun MasterSearchDialog(
     recentSearches: List<String>,
     onCommitSearch: (String) -> Unit,
     onClearRecentSearches: () -> Unit,
+    preferredLanguages: Set<String>,
     onLoadAll: () -> Unit
 ) {
     val look = LocalLook.current
@@ -962,14 +991,18 @@ private fun MasterSearchDialog(
     LaunchedEffect(allItems) {
         normalized = withContext(Dispatchers.Default) { allItems.map { normalizeForSearch(it.title) } }
     }
-    LaunchedEffect(query, tab, normalized) {
+    LaunchedEffect(query, tab, normalized, preferredLanguages) {
         val index = normalized ?: return@LaunchedEffect
         if (query.isBlank()) {
             results = emptyList()
             return@LaunchedEffect
         }
         if (results != null) delay(180L) // wait for a pause in typing
-        results = withContext(Dispatchers.Default) { searchCatalog(allItems, index, query, tab) }
+        results = withContext(Dispatchers.Default) {
+            // Matches in the chosen languages first; nothing is hidden.
+            val found = searchCatalog(allItems, index, query, tab)
+            if (preferredLanguages.isEmpty()) found else found.sortedBy { if (it.language in preferredLanguages) 0 else 1 }
+        }
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -1521,4 +1554,72 @@ internal suspend fun FocusRequester.requestFocusSafely(attempts: Int = 10) {
         delay(32L)
         if (runCatching { requestFocus() }.isSuccess) return
     }
+}
+
+/**
+ * Settings > Languages. Lists the languages found in this provider's Movies and Series, with
+ * how many titles each has; OK on one turns it on or off and saves straight away.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguagesDialog(
+    items: List<MediaItemUi>,
+    selected: Set<String>,
+    onChange: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val look = LocalLook.current
+    var counts by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
+    val firstRequester = remember { FocusRequester() }
+    LaunchedEffect(items) {
+        counts = withContext(Dispatchers.Default) {
+            items.asSequence().mapNotNull { it.language }.groupingBy { it }.eachCount()
+                .entries.sortedByDescending { it.value }.map { it.key to it.value }
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .width(760.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(look.skin.card)
+                .padding(28.dp)
+        ) {
+            Text("Languages", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Choose the languages you watch. Home shows only these; Movies, Series and Search show them first. " +
+                    "Titles without a language always show. Choose none for every language.",
+                color = TextMuted,
+                fontSize = 16.sp
+            )
+            Spacer(Modifier.height(18.dp))
+            val list = counts
+            when {
+                list == null -> CircularProgressIndicator(color = look.accent)
+                list.isEmpty() -> Text("Open Movies or Series first so their lists are downloaded.", color = Color.White, fontSize = 17.sp)
+                else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    list.forEachIndexed { i, (language, count) ->
+                        val on = language in selected
+                        Box(if (i == 0) Modifier.focusRequester(firstRequester) else Modifier) {
+                            FilterPill("${if (on) "✓  " else ""}$language   ${"%,d".format(count)}", on) {
+                                onChange(if (on) selected - language else selected + language)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent)
+                ) { Text("Done", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                if (selected.isNotEmpty()) {
+                    OutlinedButton(onClick = { onChange(emptySet()) }) { Text("All languages", color = Color.White, fontSize = 18.sp) }
+                }
+            }
+        }
+    }
+    LaunchedEffect(counts) { if (!counts.isNullOrEmpty()) firstRequester.requestFocusSafely() }
 }

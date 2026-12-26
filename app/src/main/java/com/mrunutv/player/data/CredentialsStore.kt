@@ -177,6 +177,13 @@ class CredentialsStore(context: Context) {
         return trimmed
     }
 
+    /** Languages chosen in Settings > Languages; empty means every language. */
+    fun loadLanguages(): Set<String> = prefs.getStringSet(KEY_LANGUAGES, emptySet())?.toSet() ?: emptySet()
+
+    fun saveLanguages(languages: Set<String>) {
+        prefs.edit().putStringSet(KEY_LANGUAGES, languages.toSet()).apply()
+    }
+
     /** Takes a title off Continue Watching; for an episode, the whole series goes. */
     fun removeResumeEntry(entry: ResumeEntry): List<ResumeEntry> {
         val remaining = loadContinueWatching().filterNot {
@@ -248,6 +255,7 @@ class CredentialsStore(context: Context) {
         private const val KEY_FAVORITES = "favorite_item_ids"
         private const val KEY_RECENTS = "recent_item_ids"
         private const val KEY_CONTINUE_WATCHING = "continue_watching_v1"
+        private const val KEY_LANGUAGES = "preferred_languages"
         private const val KEY_ITEM_IDS_MIGRATED = "item_ids_stable_v2"
         private const val KEY_SKIN = "ui_skin"
         private const val KEY_ACCENT = "ui_accent"
