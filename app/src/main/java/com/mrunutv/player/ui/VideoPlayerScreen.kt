@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -73,7 +74,13 @@ fun VideoPlayerScreen(
     onExitPlayer: () -> Unit,
     userAgent: String = "MrunuTv/15.0",
     initialResizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
-    onResizeModeChange: (Int) -> Unit = {}
+    onResizeModeChange: (Int) -> Unit = {},
+    // What to suggest after a movie or a series' last episode; empty shows the controls instead.
+    findSuggestions: suspend (MediaItemUi) -> List<MediaItemUi> = { emptyList() },
+    favoriteIds: Set<String> = emptySet(),
+    newItemIds: Set<String> = emptySet(),
+    onPlaySuggestion: (MediaItemUi) -> Unit = {},
+    onOpenSuggestion: (MediaItemUi) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accent = LocalLook.current.accent
@@ -119,6 +126,9 @@ fun VideoPlayerScreen(
     var trackPickerType by remember { mutableStateOf<Int?>(null) }
     var resizeMode by remember { mutableIntStateOf(initialResizeMode) }
     var nextUpSeconds by remember { mutableStateOf<Int?>(null) }
+    // "What to watch next": the title that ended, then the picks once they are found.
+    var endedItem by remember { mutableStateOf<MediaItemUi?>(null) }
+    var suggestions by remember { mutableStateOf<List<MediaItemUi>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val nextUpFocusRequester = remember { FocusRequester() }
     var statusBadge by remember { mutableStateOf<String?>(null) }
@@ -280,6 +290,8 @@ fun VideoPlayerScreen(
         fallbackAttempted = false
         reconnectAttempt = 0
         nextUpSeconds = null
+        endedItem = null
+        suggestions = emptyList()
         statusBadge = null
         val resumeMs = if (item.type != ContentType.LIVE) getResumePositionMs(item.id) else 0L
         playItemUrl(item.streamUrl, item.type == ContentType.LIVE, resumeMs)
@@ -289,6 +301,7 @@ fun VideoPlayerScreen(
     LaunchedEffect(showOverlay) {
         if (!showOverlay) seekKeysActive = false
         delay(60L)
+        if (suggestions.isNotEmpty()) return@LaunchedEffect // that screen places its own focus
         if (showOverlay) {
             runCatching { playPauseFocusRequester.requestFocus() }
         } else {
@@ -316,6 +329,9 @@ fun VideoPlayerScreen(
                     val ended = playable.getOrNull(currentIndex)
                     if (ended?.type == ContentType.SERIES && currentIndex < playable.size - 1) {
                         nextUpSeconds = NEXT_EPISODE_SECONDS
+                    } else if (ended != null && ended.type != ContentType.LIVE) {
+                        saveCurrentProgress()
+                        endedItem = ended
                     } else {
                         showOverlay = true
                     }
@@ -397,6 +413,19 @@ fun VideoPlayerScreen(
         }
     }
 
+    LaunchedEffect(endedItem) {
+        val ended = endedItem ?: return@LaunchedEffect
+        val found = findSuggestions(ended)
+        if (found.isEmpty()) {
+            endedItem = null
+            showOverlay = true
+        } else {
+            trackPickerType = null
+            suggestions = found
+            showOverlay = false
+        }
+    }
+
     // Next-episode countdown: plays the next episode when it reaches zero.
     LaunchedEffect(nextUpSeconds) {
         val left = nextUpSeconds ?: return@LaunchedEffect
@@ -414,8 +443,9 @@ fun VideoPlayerScreen(
     }
 
     // Back first closes the picker, the next-episode card or the controls, then leaves the player.
-    BackHandler(enabled = trackPickerType != null || nextUpSeconds != null || showOverlay) {
+    BackHandler(enabled = suggestions.isNotEmpty() || trackPickerType != null || nextUpSeconds != null || showOverlay) {
         when {
+            suggestions.isNotEmpty() -> onExitPlayer()
             trackPickerType != null -> trackPickerType = null
             nextUpSeconds != null -> nextUpSeconds = null
             else -> showOverlay = false
@@ -467,6 +497,7 @@ fun VideoPlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(rootFocusRequester)
+            .focusProperties { canFocus = suggestions.isEmpty() }
             .focusable()
             .onPreviewKeyEvent { composeKeyEvent ->
                 val ev = composeKeyEvent.nativeKeyEvent
@@ -559,7 +590,11 @@ fun VideoPlayerScreen(
                     keepScreenOn = true
                 }
             },
-            update = { view -> view.resizeMode = resizeMode },
+            update = { view ->
+                view.resizeMode = resizeMode
+                // Let the screensaver start if nobody picks a suggestion.
+                view.keepScreenOn = suggestions.isEmpty()
+            },
             onRelease = { view ->
                 runCatching { view.player = null }
             },
@@ -769,8 +804,8 @@ fun VideoPlayerScreen(
                             .size(64.dp)
                             .focusRequester(playPauseFocusRequester)
                             .onFocusChanged { playFocused = it.isFocused }
-                            .background(accent, CircleShape)
-                            .border(if (playFocused) 3.dp else 0.dp, Color.White, CircleShape)
+                            .background(if (playFocused) FocusFill else accent, CircleShape)
+                            .border(if (playFocused) 3.dp else 0.dp, accent, CircleShape)
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -817,6 +852,20 @@ fun VideoPlayerScreen(
                 }
             }
         }
+    }
+
+    // Over the player, not inside it: the player's own click area would take OK and Back.
+    val ended = endedItem
+    if (ended != null && suggestions.isNotEmpty()) {
+        WatchNextScreen(
+            finished = ended,
+            suggestions = suggestions,
+            favoriteIds = favoriteIds,
+            newItemIds = newItemIds,
+            onPlay = onPlaySuggestion,
+            onDetails = onOpenSuggestion,
+            onBack = onExitPlayer
+        )
     }
 
     val pickerType = trackPickerType
@@ -917,10 +966,9 @@ private fun TransportButton(
         modifier = Modifier
             .size(sizeDp.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(if (focused) Color(0x5500E5C4) else Color(0x2EFFFFFF), CircleShape)
-            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, CircleShape)
+            .background(if (focused) FocusFill else Color(0x2EFFFFFF), CircleShape)
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = Color.White, modifier = Modifier.size(28.dp))
+        Icon(icon, contentDescription = contentDescription, tint = if (focused) FocusText else Color.White, modifier = Modifier.size(28.dp))
     }
 }
 

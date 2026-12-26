@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,7 @@ import androidx.compose.ui.zIndex
 import com.mrunutv.player.data.ContentType
 import com.mrunutv.player.data.MediaDetails
 import com.mrunutv.player.data.MediaItemUi
+import kotlinx.coroutines.delay
 import java.text.Normalizer
 import java.util.Calendar
 import java.util.Locale
@@ -441,18 +443,31 @@ internal fun MovieDetailScreen(
     resumeDurationMs: Long,
     onPlay: (fromStart: Boolean) -> Unit,
     onToggleFavorite: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    similar: List<MediaItemUi> = emptyList(),
+    favoriteIds: Set<String> = emptySet(),
+    newItemIds: Set<String> = emptySet(),
+    onOpenSimilar: (MediaItemUi) -> Unit = {}
 ) {
     val look = LocalLook.current
     val playRequester = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    var similarFocused by remember(item.id) { mutableStateOf(false) }
+    // The page has two stops: the details, and the row under them. The short wait lets this
+    // scroll replace the smaller one Compose does to bring the focused card into view.
+    LaunchedEffect(similarFocused, item.id) {
+        delay(60L)
+        scroll.animateScrollTo(if (similarFocused) scroll.maxValue else 0)
+    }
     LaunchedEffect(item.id) { playRequester.requestFocusSafely() }
 
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(16.dp))
             .background(look.skin.card)
     ) {
+        val pageHeight = maxHeight
         ThumbnailImage(
             url = details?.backdropUrl ?: details?.posterUrl ?: item.logoUrl,
             contentDescription = null,
@@ -466,7 +481,10 @@ internal fun MovieDetailScreen(
                 Brush.horizontalGradient(listOf(look.skin.bgTop, look.skin.bgTop.copy(alpha = 0.85f), Color.Transparent))
             )
         )
-        Row(Modifier.fillMaxSize().padding(28.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        // Leaves the row's heading showing at the bottom, as a hint that there is more below.
+        val detailsHeight = if (similar.isEmpty()) pageHeight else pageHeight - 40.dp
+        Row(Modifier.fillMaxWidth().heightIn(min = detailsHeight).padding(28.dp)) {
             ThumbnailImage(
                 url = details?.posterUrl ?: item.logoUrl,
                 contentDescription = item.title,
@@ -520,6 +538,19 @@ internal fun MovieDetailScreen(
                 details?.cast?.let { CreditLine("Cast", it) }
             }
         }
+        if (similar.isNotEmpty()) {
+            SimilarRow(
+                items = similar,
+                favoriteIds = favoriteIds,
+                newItemIds = newItemIds,
+                onOpen = onOpenSimilar,
+                modifier = Modifier
+                    .padding(horizontal = 22.dp)
+                    .padding(bottom = 14.dp)
+                    .onFocusChanged { similarFocused = it.hasFocus }
+            )
+        }
+        }
     }
 }
 
@@ -531,13 +562,15 @@ internal fun SeriesInfoHeader(
     isFavorite: Boolean,
     episodeCount: Int,
     onToggleFavorite: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    // Shorter, without the plot, to leave room for a row of posters below.
+    compact: Boolean = false
 ) {
     val look = LocalLook.current
     Box(
         Modifier
             .fillMaxWidth()
-            .height(190.dp)
+            .height(if (compact) 144.dp else 224.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(look.skin.card)
     ) {
@@ -575,11 +608,12 @@ internal fun SeriesInfoHeader(
                         if (episodeCount > 0) "$episodeCount episodes" else null
                     ).joinToString("   •   ")
                 )
-                details?.plot?.let {
+                if (!compact) details?.plot?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text(it, color = Color(0xFFDDE3F5), fontSize = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    // Two lines, so the buttons below always fit in the header with the larger text.
+                    Text(it, color = Color(0xFFDDE3F5), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DetailButton(Icons.Default.ArrowBack, "Back", onClick = onBack)
                     DetailButton(
@@ -616,12 +650,17 @@ private fun DetailButton(
     var focused by remember { mutableStateOf(false) }
     val look = LocalLook.current
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "buttonScale")
+    // Focus is white (see TvButtons.kt), so it never looks like the highlight-colored Play button.
     val bg = when {
-        focused -> look.accent
-        primary -> look.accent.copy(alpha = 0.3f)
+        focused -> FocusFill
+        primary -> look.accent
         else -> Color(0x33FFFFFF)
     }
-    val fg = if (focused) look.onAccent else Color.White
+    val fg = when {
+        focused -> FocusText
+        primary -> look.onAccent
+        else -> Color.White
+    }
     Row(
         modifier = modifier
             .graphicsLayer {

@@ -4,6 +4,11 @@ Newest first. Installation steps are in the [README](README.md).
 
 ## 23.0.x (December 2026)
 
+- **What to watch next:** when a movie or the last episode of a series ends, MrunuTV suggests one main title and a row of similar ones instead of only showing the controls. Nothing plays by itself. Back returns to where you were.
+- **More like this:** movie pages have a row of similar titles under the details, and series pages have a "More like this" button beside the seasons. Back retraces the titles you opened.
+- Suggestions come only from your provider's own list: other parts of the same film series first, then the same language, genre and category, with rating and year deciding. Titles you have finished are left out, and adult categories are never mixed with others. Nothing is sent to any other service.
+- Playing an episode with one season selected now continues into the next season.
+- **Player buttons answer OK again:** Audio, Subtitles, picture size, Retry and the next-episode card's buttons could ignore OK and just show or hide the controls.
 - **Clearer remote focus:** whatever the remote is on now turns white with dark text and grows a little, so it never blends with a chosen item or the skin color (for example Done next to a chosen language). Chosen items keep the highlight color; a focused chosen item keeps a colored ring. This applies to every button, the language and season pills, and the Movies and Series filter chips.
 - **Support MrunuTV:** Settings > Support shows PayPal and Venmo QR codes for an optional tip, with the links written out. It only opens from Settings. The README has the same links, and the repository page has a Sponsor button.
 - **Languages:** Settings > Languages lists the languages in your catalog with how many titles each has (read from title tags like "(Telugu)" and from category names). Pick the ones you watch: Home's banner and Recently Added rows show only those, Movies and Series get a "Languages: Mine / All" filter (on by default; picking a category shows all of it), categories in your languages move to the top (Live TV too), and Search lists your languages first. Titles with no language always show. Choose none for every language.

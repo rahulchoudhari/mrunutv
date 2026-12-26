@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
@@ -104,7 +103,8 @@ private fun TvButtonBase(
                 }
             )
             .onFocusChanged { focused = it.isFocused }
-            .focusable(enabled)
+            // clickable takes focus itself. A separate focusable() around it would hold the focus
+            // instead, and inside the player OK would then go to the player, not the button.
             .clickable(enabled = enabled, onClick = onClick)
             .defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
             .padding(horizontal = 22.dp, vertical = 10.dp),

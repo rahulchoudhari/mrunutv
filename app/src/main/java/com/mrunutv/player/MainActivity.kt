@@ -19,9 +19,14 @@ import com.mrunutv.player.ui.HomeScreen
 import com.mrunutv.player.ui.LocalLook
 import com.mrunutv.player.ui.Looks
 import com.mrunutv.player.ui.VideoPlayerScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** How many detail pages Back retraces through "More like this". */
+private const val MAX_DETAIL_BACK = 12
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: CredentialsStore
@@ -81,6 +86,15 @@ class MainActivity : ComponentActivity() {
     private var movieJob: Job? = null
     private var startOverId: String? = null
 
+    // Suggestions: the detail pages under the one on screen, so Back retraces the way through
+    // "More like this", and the titles already finished.
+    private val detailBackStack = ArrayDeque<DetailPage>()
+    private var watchedKeys by mutableStateOf<Set<String>>(emptySet())
+    // New for every suggestion played, so the player starts fresh instead of swapping queues.
+    private var playbackSession by mutableIntStateOf(0)
+    // False when an episode plays alone because its series couldn't be loaded.
+    private var queueIsWholeSeries = true
+
     // Appearance, sort/filter and search history (v22)
     private var skinId by mutableStateOf("royal")
     // Home screen (v22.4)
@@ -118,6 +132,7 @@ class MainActivity : ComponentActivity() {
         recentSearches = store.loadRecentSearches()
         preferredLanguages = store.loadLanguages()
         newItemIds = store.loadNewItemIds()
+        watchedKeys = store.loadWatched()
 
         setContent {
             val look = Looks.resolve(skinId, accentId)
@@ -164,7 +179,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (isPlayerOpen && playbackQueue.isNotEmpty()) {
-                    VideoPlayerScreen(
+                    key(playbackSession) { VideoPlayerScreen(
                         playlist = playbackQueue,
                         initialIndex = playbackIndex,
                         getResumePositionMs = { id ->
@@ -180,6 +195,7 @@ class MainActivity : ComponentActivity() {
                             val at = playbackQueue.indexOfFirst { it.id == item.id }
                             val next = if (at >= 0) playbackQueue.getOrNull(at + 1) else null
                             continueWatching = store.saveResumeEntry(item, pos, dur, next)
+                            markIfFinished(item, pos, dur, isLast = at >= 0 && next == null)
                         },
                         onActiveItemChanged = { item ->
                             val idx = playbackQueue.indexOfFirst { it.id == item.id }
@@ -188,8 +204,20 @@ class MainActivity : ComponentActivity() {
                         },
                         onExitPlayer = { closePlayer() },
                         initialResizeMode = store.loadResizeMode(),
-                        onResizeModeChange = { store.saveResizeMode(it) }
-                    )
+                        onResizeModeChange = { store.saveResizeMode(it) },
+                        findSuggestions = { item -> suggestionsAfter(item) },
+                        favoriteIds = favoriteIds,
+                        newItemIds = newItemIds,
+                        onPlaySuggestion = { item ->
+                            openSuggestion(item)
+                            playMovie(fromStart = false)
+                            playbackSession++
+                        },
+                        onOpenSuggestion = { item ->
+                            closePlayer()
+                            openSuggestion(item)
+                        }
+                    ) }
                 } else {
                     HomeScreen(
                         credentials = credsState,
@@ -227,6 +255,7 @@ class MainActivity : ComponentActivity() {
                         onPlayPlaylist = { queue, startIdx ->
                             playbackQueue = queue
                             playbackIndex = startIdx
+                            queueIsWholeSeries = true
                             isPlayerOpen = true
                         },
                         onSaveCredentials = { updated ->
@@ -289,6 +318,8 @@ class MainActivity : ComponentActivity() {
                             preferredLanguages = langs
                             store.saveLanguages(langs)
                         },
+                        findSimilar = { item -> similarTo(item) },
+                        onOpenSimilar = { item -> openSuggestion(item) },
                         onRemoveResume = { entry -> continueWatching = store.removeResumeEntry(entry) },
                         onAppearanceChange = { newSkin, newAccent, newLarge ->
                             skinId = newSkin
@@ -370,7 +401,8 @@ class MainActivity : ComponentActivity() {
             season = entry.season,
             episodeNum = entry.episodeNum
         )
-        fun play(queue: List<MediaItemUi>, index: Int) {
+        fun play(queue: List<MediaItemUi>, index: Int, wholeSeries: Boolean = false) {
+            queueIsWholeSeries = wholeSeries
             playbackQueue = queue
             playbackIndex = index
             isPlayerOpen = true
@@ -390,7 +422,7 @@ class MainActivity : ComponentActivity() {
             val index = queue?.indexOfFirst { it.id == entry.itemId } ?: -1
             syncNotice = null
             if (isPlayerOpen) return@launch
-            if (queue != null && index >= 0) play(queue, index) else play(listOf(single), 0)
+            if (queue != null && index >= 0) play(queue, index, wholeSeries = true) else play(listOf(single), 0)
         }
     }
 
@@ -471,6 +503,67 @@ class MainActivity : ComponentActivity() {
         episodesError = null
         seriesDetails = null
         episodesLoading = false
+        reopenPreviousDetail()
+    }
+
+    private sealed interface DetailPage {
+        data class Movie(val item: MediaItemUi, val queue: List<MediaItemUi>) : DetailPage
+        data class Series(val item: MediaItemUi) : DetailPage
+    }
+
+    /** Opens a suggested title on top of the detail page it came from, if there is one. */
+    private fun openSuggestion(item: MediaItemUi) {
+        val movie = selectedMovie
+        val series = selectedSeries
+        when {
+            movie != null -> detailBackStack.addLast(DetailPage.Movie(movie, movieQueue))
+            series != null -> detailBackStack.addLast(DetailPage.Series(series))
+        }
+        while (detailBackStack.size > MAX_DETAIL_BACK) detailBackStack.removeAt(1) // keep where it began
+        returnFocusId = null
+        seriesJob?.cancel()
+        movieJob?.cancel()
+        selectedMovie = null
+        selectedSeries = null
+        if (item.type == ContentType.SERIES) openSeries(item) else openMovie(item, listOf(item))
+    }
+
+    private fun reopenPreviousDetail() {
+        val page = detailBackStack.removeLastOrNull() ?: return
+        returnFocusId = null
+        when (page) {
+            is DetailPage.Movie -> openMovie(page.item, page.queue)
+            is DetailPage.Series -> openSeries(page.item)
+        }
+    }
+
+    /** Titles like [item], from the provider's own list. Reads the catalog off the main thread. */
+    private suspend fun similarTo(item: MediaItemUi): List<MediaItemUi> {
+        val pool = itemsFor(item.type)
+        val watched = watchedKeys
+        val languages = preferredLanguages
+        return withContext(Dispatchers.Default) { SimilarTitles.find(item, pool, watched, languages) }
+    }
+
+    /** What to offer when [item] ends. The catalog entry has the language and genre a queue item may lack. */
+    private suspend fun suggestionsAfter(item: MediaItemUi): List<MediaItemUi> {
+        if (item.type == ContentType.SERIES) {
+            if (!queueIsWholeSeries) return emptyList()
+            val series = seriesItems.firstOrNull { it.rawId == item.seriesId } ?: return emptyList()
+            return similarTo(series)
+        }
+        return similarTo(movieItems.firstOrNull { it.id == item.id } ?: item)
+    }
+
+    /** Remembers a finished movie (the credits count) or series (its last episode). */
+    private fun markIfFinished(item: MediaItemUi, positionMs: Long, durationMs: Long, isLast: Boolean) {
+        if (durationMs <= 0L || positionMs < durationMs * 0.92) return
+        val title = when (item.type) {
+            ContentType.MOVIE -> item.title
+            ContentType.SERIES -> item.seriesTitle?.takeIf { isLast && queueIsWholeSeries }
+            ContentType.LIVE -> null
+        } ?: return
+        watchedKeys = store.markWatched(item.type, title)
     }
 
     private fun openMovie(item: MediaItemUi, queue: List<MediaItemUi>) {
@@ -495,6 +588,7 @@ class MainActivity : ComponentActivity() {
         selectedMovie = null
         movieDetails = null
         movieDetailsLoading = false
+        reopenPreviousDetail()
     }
 
     private fun playMovie(fromStart: Boolean) {

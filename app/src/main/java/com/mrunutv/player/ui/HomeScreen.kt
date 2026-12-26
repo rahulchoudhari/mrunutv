@@ -157,7 +157,10 @@ fun HomeScreen(
     onCheckUpdates: () -> Unit = {},
     onRemoveResume: (com.mrunutv.player.data.ResumeEntry) -> Unit = {},
     preferredLanguages: Set<String> = emptySet(),
-    onLanguagesChange: (Set<String>) -> Unit = {}
+    onLanguagesChange: (Set<String>) -> Unit = {},
+    // "More like this" on the movie and series pages
+    findSimilar: suspend (MediaItemUi) -> List<MediaItemUi> = { emptyList() },
+    onOpenSimilar: (MediaItemUi) -> Unit = {}
 ) {
     // Opens by itself on first launch, when no provider has been entered yet.
     var showSetupDialog by remember { mutableStateOf(!credentials.isConfigured) }
@@ -259,6 +262,13 @@ fun HomeScreen(
                 onPlayPlaylist(live, live.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
             }
         }
+    }
+
+    val detailItem = selectedMovie ?: selectedSeries
+    // Worked out again when the page changes or a sync brings a new catalog.
+    val similar by produceState(emptyList<MediaItemUi>(), detailItem?.id, movieItems, seriesItems) {
+        value = emptyList()
+        if (detailItem != null) value = findSimilar(detailItem)
     }
 
     Box(
@@ -380,7 +390,11 @@ fun HomeScreen(
                     resumeDurationMs = resume?.durationMs ?: 0L,
                     onPlay = onPlayMovie,
                     onToggleFavorite = { onToggleFavorite(selectedMovie.id) },
-                    onBack = onCloseMovie
+                    onBack = onCloseMovie,
+                    similar = similar,
+                    favoriteIds = favoriteIds,
+                    newItemIds = newItemIds,
+                    onOpenSimilar = onOpenSimilar
                 )
             } else if (selectedSeries != null) {
                 // Series Episodes Screen with Season Filter Chips
@@ -391,23 +405,36 @@ fun HomeScreen(
                     chosen.sortedWith(compareByDescending<SeriesEpisodeUi> { it.season }.thenByDescending { it.episodeNum })
                 }
 
+                var similarTab by remember(selectedSeries.id) { mutableStateOf(false) }
+                val showSimilar = similarTab && similar.isNotEmpty()
+
                 SeriesInfoHeader(
                     series = selectedSeries,
                     details = seriesDetails,
                     isFavorite = selectedSeries.id in favoriteIds,
                     episodeCount = episodes.size,
                     onToggleFavorite = { onToggleFavorite(selectedSeries.id) },
-                    onBack = { onSelectSeries(null) }
+                    onBack = { onSelectSeries(null) },
+                    compact = showSimilar
                 )
 
-                if (seasons.size > 1) {
+                if (seasons.size > 1 || similar.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                         item {
-                            FilterPill("All Seasons", selectedSeason == null) { selectedSeason = null }
+                            FilterPill(if (seasons.size > 1) "All Seasons" else "Episodes", !showSimilar && selectedSeason == null) {
+                                similarTab = false
+                                selectedSeason = null
+                            }
                         }
-                        items(seasons) { s ->
-                            FilterPill("Season $s", selectedSeason == s) { selectedSeason = s }
+                        if (similar.isNotEmpty()) item {
+                            FilterPill("More like this", showSimilar) { similarTab = true }
+                        }
+                        if (seasons.size > 1) items(seasons) { s ->
+                            FilterPill("Season $s", !showSimilar && selectedSeason == s) {
+                                similarTab = false
+                                selectedSeason = s
+                            }
                         }
                     }
                 }
@@ -415,6 +442,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(10.dp))
 
                 when {
+                    showSimilar -> SimilarRow(similar, favoriteIds, newItemIds, onOpenSimilar, heading = null)
                     episodesLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = AccentTeal)
                     }
@@ -428,8 +456,10 @@ fun HomeScreen(
                         val queue = visibleEpisodes.map { ep -> ep.toMediaItem(selectedSeries.rawId, selectedSeries.title) }
                         // The list shows newest first, but playback runs oldest to newest so Next and
                         // the next-episode countdown move forward through the series.
-                        val playOrder = remember(queue) {
-                            queue.sortedWith(compareBy<MediaItemUi>({ it.season ?: 0 }, { it.episodeNum ?: 0 }))
+                        // It always holds every season, so a season picked above runs on into the next
+                        // one and only the real last episode counts as the end of the series.
+                        val playOrder = remember(episodes, selectedSeries) {
+                            episodes.map { ep -> ep.toMediaItem(selectedSeries.rawId, selectedSeries.title) }.sortedWith(compareBy<MediaItemUi>({ it.season ?: 0 }, { it.episodeNum ?: 0 }))
                         }
                         val episodeListState = rememberLazyListState()
                         val episodeRestoreRequester = remember { FocusRequester() }
@@ -803,7 +833,8 @@ internal fun baseTitle(title: String): String =
 @Composable
 private fun HeaderChipButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val bg by animateColorAsState(if (focused) SurfaceFocused else SurfaceCard, label = "chipBg")
+    val bg by animateColorAsState(if (focused) FocusFill else SurfaceCard, label = "chipBg")
+    val fg = if (focused) FocusText else Color.White
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
@@ -815,9 +846,9 @@ private fun HeaderChipButton(icon: ImageVector, label: String, onClick: () -> Un
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -869,7 +900,8 @@ private fun MediaListRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) SurfaceFocused else SurfaceCard)
-            .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) AccentTeal else Color(0x14FFFFFF)), RoundedCornerShape(10.dp))
+            // A thick white ring for focus, like the cards: no skin or highlight color is white.
+            .border(BorderStroke(if (focused) 3.dp else 1.dp, if (focused) FocusFill else Color(0x14FFFFFF)), RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)
@@ -1149,7 +1181,7 @@ private fun SearchResultRow(item: MediaItemUi, modifier: Modifier, onClick: () -
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(if (focused) SurfaceFocused else Color.Transparent)
-            .border(BorderStroke(if (focused) 2.dp else 0.dp, if (focused) look.accent else Color.Transparent), RoundedCornerShape(8.dp))
+            .border(BorderStroke(if (focused) 3.dp else 0.dp, if (focused) FocusFill else Color.Transparent), RoundedCornerShape(8.dp))
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)

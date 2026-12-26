@@ -177,6 +177,19 @@ class CredentialsStore(context: Context) {
         return trimmed
     }
 
+    /** Finished movies and series ([SimilarTitles.watchedKey]), left out of suggestions. */
+    fun loadWatched(): Set<String> =
+        prefs.getString(KEY_WATCHED, "").orEmpty().split("\n").filter { it.isNotBlank() }.toSet()
+
+    fun markWatched(type: ContentType, title: String): Set<String> {
+        val key = SimilarTitles.watchedKey(type, title)
+        val current = loadWatched()
+        if (key in current) return current
+        val updated = (listOf(key) + current).take(MAX_WATCHED)
+        prefs.edit().putString(KEY_WATCHED, updated.joinToString("\n")).apply()
+        return updated.toSet()
+    }
+
     /** Languages chosen in Settings > Languages; empty means every language. */
     fun loadLanguages(): Set<String> = prefs.getStringSet(KEY_LANGUAGES, emptySet())?.toSet() ?: emptySet()
 
@@ -255,6 +268,7 @@ class CredentialsStore(context: Context) {
         private const val KEY_FAVORITES = "favorite_item_ids"
         private const val KEY_RECENTS = "recent_item_ids"
         private const val KEY_CONTINUE_WATCHING = "continue_watching_v1"
+        private const val KEY_WATCHED = "watched_titles_v1"
         private const val KEY_LANGUAGES = "preferred_languages"
         private const val KEY_ITEM_IDS_MIGRATED = "item_ids_stable_v2"
         private const val KEY_SKIN = "ui_skin"
@@ -265,5 +279,6 @@ class CredentialsStore(context: Context) {
         private const val KEY_RESIZE_MODE = "player_resize_mode"
         private const val NEW_ITEM_DAYS = 3L
         private const val MAX_NEW_ITEMS = 2000
+        private const val MAX_WATCHED = 1000
     }
 }
