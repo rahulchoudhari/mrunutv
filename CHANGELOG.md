@@ -4,6 +4,10 @@ Newest first. Installation steps are in the [README](README.md).
 
 ## 23.0.x (December 2026)
 
+- **Updates from inside the app:** once a day MrunuTV checks GitHub Releases. When there is a newer version it shows "Update available"; Update now downloads it and opens the Fire TV install screen, where you press Install. Your provider, favourites and Continue Watching are kept. Settings has an Updates tile with the version and Check now. The box never appears over a playing video. On Android 8 and later the Fire TV asks once to allow MrunuTV to install apps.
+- **Bigger text:** small text is 2 points larger across Home, Movies, Series, Search and the player; poster titles go from 11 to 14. The side menu is a little wider so its labels fit.
+- **Remove from Continue Watching:** hold OK (or press Menu) on a card, then choose Remove. Focus moves to the next card in the row, or to Home when the row is empty.
+- Episode cards no longer repeat the number when the provider's title already has it ("S1E1").
 - **Home screen rows:** the four colored tiles are gone. Under the banner: Continue Watching split into Movies and Series, then Recently Added Movies and Recently Added Series. Each row ends with a View All card, so Down from the row above always lands on a title.
 - **Banner shows the whole brand art** as a circle, no longer cropping the head, with "Relax… It's TV Time!". It rotates through the three newest movies and the three newest series.
 - **One card per show:** titles the provider lists once per language ("Show (Tamil)", "Show (Telugu)") appear once in Recently Added, as the newest version.

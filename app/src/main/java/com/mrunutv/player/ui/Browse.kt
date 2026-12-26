@@ -134,7 +134,7 @@ internal fun BrowseFilterBar(
                 onChange(options.copy(rating = RatingFilter.ANY, year = null, genre = null))
             }
         }
-        Text("$resultCount titles", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+        Text("$resultCount titles", color = TextMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -171,7 +171,7 @@ private fun CycleChip(
         Text(
             if (label.isBlank()) value else "$label: $value",
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
         )
@@ -292,7 +292,7 @@ private fun FocusStrip(item: MediaItemUi?) {
             Text(
                 item.title,
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -330,7 +330,7 @@ internal fun MetaLine(year: String?, rating: Double?, extra: String?) {
         extra?.takeIf { it.isNotBlank() }
     )
     if (parts.isNotEmpty()) {
-        Text(parts.joinToString("   •   "), color = TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(parts.joinToString("   •   "), color = TextMuted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -385,7 +385,7 @@ internal fun PosterCard(
                 Text(
                     "★ " + String.format(Locale.US, "%.1f", rating),
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -409,7 +409,7 @@ internal fun PosterCard(
         Text(
             item.title,
             color = if (focused) Color.White else Color(0xFFDDE3F5),
-            fontSize = 11.sp,
+            fontSize = 14.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -501,9 +501,9 @@ internal fun MovieDetailScreen(
                 }
                 Spacer(Modifier.height(20.dp))
                 when {
-                    loading -> Text("Loading details…", color = TextMuted, fontSize = 14.sp)
+                    loading -> Text("Loading details…", color = TextMuted, fontSize = 16.sp)
                     details?.plot != null -> Text(details.plot, color = Color(0xFFDDE3F5), fontSize = 16.sp, lineHeight = 23.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                    else -> Text("No description from the provider.", color = TextMuted, fontSize = 14.sp)
+                    else -> Text("No description from the provider.", color = TextMuted, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 details?.director?.let { CreditLine("Director", it) }
@@ -567,7 +567,7 @@ internal fun SeriesInfoHeader(
                 )
                 details?.plot?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text(it, color = Color(0xFFDDE3F5), fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color(0xFFDDE3F5), fontSize = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -588,7 +588,7 @@ private fun CreditLine(label: String, value: String) {
     Text(
         "$label:  $value",
         color = TextMuted,
-        fontSize = 13.sp,
+        fontSize = 15.sp,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(bottom = 4.dp)
@@ -628,7 +628,7 @@ private fun DetailButton(
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -659,13 +659,13 @@ internal fun AppearanceDialog(
         title = { Text("Appearance", color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Skin", color = TextMuted, fontSize = 13.sp)
+                Text("Skin", color = TextMuted, fontSize = 15.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Looks.skins.forEach { skin ->
                         SkinSwatch(skin, selected = skin.id == skinId) { onChange(skin.id, accentId, largeText) }
                     }
                 }
-                Text("Highlight color", color = TextMuted, fontSize = 13.sp)
+                Text("Highlight color", color = TextMuted, fontSize = 15.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Looks.accents.forEach { accent ->
                         AccentSwatch(accent, look.skin.defaultAccent, selected = accent.id == accentId) {
@@ -673,7 +673,7 @@ internal fun AppearanceDialog(
                         }
                     }
                 }
-                Text("Text size", color = TextMuted, fontSize = 13.sp)
+                Text("Text size", color = TextMuted, fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterPill("Normal", !largeText) { onChange(skinId, accentId, false) }
                     FilterPill("Large", largeText) { onChange(skinId, accentId, true) }
@@ -719,7 +719,7 @@ private fun SkinSwatch(skin: Skin, selected: Boolean, onClick: () -> Unit) {
             Box(Modifier.align(Alignment.BottomStart).size(12.dp).clip(CircleShape).background(skin.defaultAccent))
         }
         Spacer(Modifier.height(4.dp))
-        Text(skin.name, color = if (selected) look.accent else Color.White, fontSize = 12.sp)
+        Text(skin.name, color = if (selected) look.accent else Color.White, fontSize = 14.sp)
     }
 }
 
@@ -745,7 +745,7 @@ private fun AccentSwatch(accent: AccentChoice, skinDefault: Color, selected: Boo
             if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color(0xFF061022), modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(accent.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
+        Text(accent.name, color = Color.White, fontSize = 14.sp, maxLines = 1)
     }
 }
 

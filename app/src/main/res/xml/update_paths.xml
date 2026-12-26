@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where downloaded MrunuTV updates are kept, shared only with the package installer. -->
+<paths>
+    <external-files-path name="updates_ext" path="updates/" />
+    <files-path name="updates" path="updates/" />
+</paths>

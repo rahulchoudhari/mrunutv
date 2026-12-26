@@ -26,6 +26,13 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var store: CredentialsStore
     private lateinit var repo: PlaylistRepository
+    private lateinit var updater: AppUpdater
+
+    // In-app updates from GitHub Releases
+    private var availableUpdate by mutableStateOf<AppUpdate?>(null)
+    private var updateProgress by mutableStateOf<Float?>(null)
+    private var updateMessage by mutableStateOf<String?>(null)
+    private var updateJob: Job? = null
 
     private var credsState by mutableStateOf(XtreamCredentials())
     private var accountState by mutableStateOf<AccountInfo?>(null)
@@ -96,6 +103,7 @@ class MainActivity : ComponentActivity() {
         store = CredentialsStore(applicationContext)
         store.migrateLegacyItemIds()
         repo = PlaylistRepository(applicationContext)
+        updater = AppUpdater(applicationContext)
         credsState = store.load()
         searchQuery = store.loadLastSearchQuery()
         favoriteIds = store.loadFavorites()
@@ -137,6 +145,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+
+                // Never over the player: the box waits until playback is closed.
+                val update = availableUpdate
+                if (update != null && !isPlayerOpen) {
+                    com.mrunutv.player.ui.UpdateDialog(
+                        update = update,
+                        installedVersion = updater.installedVersion,
+                        progress = updateProgress,
+                        message = updateMessage,
+                        onUpdateNow = { startUpdate(update) },
+                        onLater = { dismissUpdate() }
+                    )
                 }
 
                 if (isPlayerOpen && playbackQueue.isNotEmpty()) {
@@ -259,6 +280,8 @@ class MainActivity : ComponentActivity() {
                         homePage = homePage,
                         onHomePageChange = { homePage = it },
                         lastSection = lastSection,
+                        onCheckUpdates = { checkForUpdate(manual = true) },
+                        onRemoveResume = { entry -> continueWatching = store.removeResumeEntry(entry) },
                         onAppearanceChange = { newSkin, newAccent, newLarge ->
                             skinId = newSkin
                             accentId = newAccent
@@ -270,6 +293,8 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
+
+        if (updater.dailyCheckDue()) checkForUpdate(manual = false)
 
         // Nothing to load until the viewer has entered their provider; HomeScreen asks for it.
         if (credsState.isConfigured) {
@@ -359,6 +384,59 @@ class MainActivity : ComponentActivity() {
             if (isPlayerOpen) return@launch
             if (queue != null && index >= 0) play(queue, index) else play(listOf(single), 0)
         }
+    }
+
+    /** Asks GitHub for a newer release. The daily check stays quiet unless it finds one. */
+    private fun checkForUpdate(manual: Boolean) {
+        if (manual) syncNotice = "Checking for updates…"
+        lifecycleScope.launch {
+            updater.checkForUpdate()
+                .onSuccess { update ->
+                    if (update != null) {
+                        updateMessage = null
+                        updateProgress = null
+                        availableUpdate = update
+                        if (manual) syncNotice = null
+                    } else if (manual) {
+                        syncNotice = "MrunuTV ${updater.installedVersion} is the latest version."
+                    }
+                }
+                .onFailure { err ->
+                    if (manual) syncNotice = "Couldn't check for updates (${err.message ?: "network error"})."
+                }
+        }
+    }
+
+    private fun startUpdate(update: AppUpdate) {
+        // Android 8+: MrunuTV must be allowed to install apps once; send the viewer there first.
+        if (!updater.canInstall()) {
+            updateMessage = "First allow MrunuTV to install apps on the screen that opens, then press Back and Update now."
+            updater.openInstallPermissionSettings()
+            return
+        }
+        updateMessage = null
+        updateProgress = 0f
+        updateJob = lifecycleScope.launch {
+            updater.download(update) { p -> updateProgress = p }
+                .onSuccess { apk ->
+                    updateProgress = null
+                    availableUpdate = null
+                    runCatching { updater.install(apk) }
+                        .onFailure { syncNotice = "Couldn't open the installer (${it.message})." }
+                }
+                .onFailure { err ->
+                    updateProgress = null
+                    updateMessage = err.message ?: "Download failed. Check the internet and try again."
+                }
+        }
+    }
+
+    private fun dismissUpdate() {
+        updateJob?.cancel()
+        updateJob = null
+        updateProgress = null
+        updateMessage = null
+        availableUpdate = null
     }
 
     /**

@@ -576,7 +576,7 @@ fun VideoPlayerScreen(
                 Text(
                     if (stallSeconds >= 8) "Buffering (${stallSeconds}s) — try ALT stream" else "Buffering...",
                     color = Color.White,
-                    fontSize = 13.sp
+                    fontSize = 15.sp
                 )
                 if (stallSeconds >= 8 && !currentItem?.fallbackUrl.isNullOrBlank()) {
                     Button(
@@ -604,7 +604,7 @@ fun VideoPlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Stream Unavailable", color = Color(0xFFFF8A80), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(playbackError!!, color = Color(0xFFD5DBEF), fontSize = 14.sp)
+                Text(playbackError!!, color = Color(0xFFD5DBEF), fontSize = 16.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = {
                         currentItem?.let {
@@ -657,19 +657,19 @@ fun VideoPlayerScreen(
                             statusBadge
                         ).joinToString("  •  ")
                         if (subtitle.isNotBlank()) {
-                            Text(subtitle, color = Color(0xFF9FB0DC), fontSize = 12.sp)
+                            Text(subtitle, color = Color(0xFF9FB0DC), fontSize = 14.sp)
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (audioChoices.size > 1) {
                         OutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_AUDIO }) {
-                            Text("Audio", color = Color.White, fontSize = 12.sp)
+                            Text("Audio", color = Color.White, fontSize = 14.sp)
                         }
                     }
                     if (textChoices.isNotEmpty()) {
                         OutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_TEXT }) {
-                            Text("Subtitles", color = Color.White, fontSize = 12.sp)
+                            Text("Subtitles", color = Color.White, fontSize = 14.sp)
                         }
                     }
                     OutlinedButton(onClick = {
@@ -677,7 +677,7 @@ fun VideoPlayerScreen(
                         onResizeModeChange(resizeMode)
                         statusBadge = "Picture: ${resizeModeLabel(resizeMode)}"
                     }) {
-                        Text(resizeModeLabel(resizeMode), color = Color.White, fontSize = 12.sp)
+                        Text(resizeModeLabel(resizeMode), color = Color.White, fontSize = 14.sp)
                     }
                     if (!currentItem?.fallbackUrl.isNullOrBlank()) {
                         OutlinedButton(
@@ -689,14 +689,14 @@ fun VideoPlayerScreen(
                                 playItemUrl(nextUrl, currentItem.type == ContentType.LIVE, 0L)
                             }
                         ) {
-                            Text(if (usedFallback) "Primary" else "Alt Stream", color = Color.White, fontSize = 12.sp)
+                            Text(if (usedFallback) "Primary" else "Alt Stream", color = Color.White, fontSize = 14.sp)
                         }
                     }
                     Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(16.dp)) {
                         Text(
                             text = "${currentIndex + 1} / ${playable.size.coerceAtLeast(1)}",
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         )
                     }
@@ -744,11 +744,11 @@ fun VideoPlayerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(formatDuration(positionMs), color = Color(0xFFD0D5EE), fontSize = 13.sp)
+                    Text(formatDuration(positionMs), color = Color(0xFFD0D5EE), fontSize = 15.sp)
                     Text(
                         if (durationMs > 0L) formatDuration(durationMs) else "LIVE STREAM",
                         color = if (durationMs > 0L) Color(0xFFD0D5EE) else accent,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -797,7 +797,7 @@ fun VideoPlayerScreen(
                     .background(Color(0xEE0B1022))
                     .padding(18.dp)
             ) {
-                Text("Next episode in ${nextUpSeconds}s", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Next episode in ${nextUpSeconds}s", color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 Text(upNext.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))

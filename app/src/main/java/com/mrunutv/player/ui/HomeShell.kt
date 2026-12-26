@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -88,6 +89,8 @@ internal fun HomeShell(
     onOpenSource: () -> Unit,
     onSyncAll: () -> Unit,
     onResume: (ResumeEntry) -> Unit,
+    onRemoveResume: (ResumeEntry) -> Unit,
+    onCheckUpdates: () -> Unit,
     onOpenItem: (MediaItemUi, List<MediaItemUi>) -> Unit
 ) {
     val homeNavRequester = remember { FocusRequester() }
@@ -134,6 +137,7 @@ internal fun HomeShell(
                         onOpenSection = onOpenSection,
                         onViewAllContinue = { changePage(HomePage.CONTINUE) },
                         onResume = onResume,
+                        onRemoveResume = onRemoveResume,
                         onOpenItem = onOpenItem
                     )
                     HomePage.FAVOURITES -> FavouritesPage(
@@ -144,12 +148,13 @@ internal fun HomeShell(
                         onRestoreFocusHandled = onRestoreFocusHandled,
                         onOpenItem = onOpenItem
                     )
-                    HomePage.CONTINUE -> ContinuePage(continueWatching, onResume)
+                    HomePage.CONTINUE -> ContinuePage(continueWatching, onResume, onRemoveResume)
                     HomePage.SETTINGS -> SettingsPage(
                         accountLines = accountLines,
                         onOpenAppearance = onOpenAppearance,
                         onOpenSource = onOpenSource,
-                        onSyncAll = onSyncAll
+                        onSyncAll = onSyncAll,
+                        onCheckUpdates = onCheckUpdates
                     )
                 }
             }
@@ -195,7 +200,7 @@ private fun SideMenu(
     ) { onOpenSection(type) }
     Column(
         Modifier
-            .width(214.dp)
+            .width(236.dp)
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
     ) {
@@ -273,11 +278,11 @@ private fun MenuItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(14.dp))
         Text(
             label,
             color = Color.White,
-            fontSize = 15.sp,
+            fontSize = 17.sp,
             fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -289,7 +294,7 @@ private fun MenuItem(
             newCount > 0 -> Text(
                 if (newCount > 99) "99+" else newCount.toString(),
                 color = look.onAccent,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(9.dp))
@@ -315,7 +320,7 @@ private fun StatusBar(syncNotice: String?) {
         Text(
             syncNotice.orEmpty(),
             color = LocalLook.current.accent,
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -336,11 +341,11 @@ private fun Footer() {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = look.accent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text("MrunuTV", color = look.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("MrunuTV", color = look.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.width(1.dp).height(14.dp).background(Color(0x66FFFFFF)))
         Spacer(Modifier.width(10.dp))
-        Text("Premium IPTV Experience", color = Color(0xFFD9D3F0), fontSize = 13.sp)
+        Text("Premium IPTV Experience", color = Color(0xFFD9D3F0), fontSize = 15.sp)
     }
 }
 
@@ -365,9 +370,16 @@ private fun HomeContent(
     onOpenSection: (ContentType) -> Unit,
     onViewAllContinue: () -> Unit,
     onResume: (ResumeEntry) -> Unit,
+    onRemoveResume: (ResumeEntry) -> Unit,
     onOpenItem: (MediaItemUi, List<MediaItemUi>) -> Unit
 ) {
     val resumeRequester = remember { FocusRequester() }
+    // Hold OK (or Menu) on a card asks to remove it; focus then moves to the first card left
+    // in that row, or to Home in the menu when the row is gone.
+    var removing by remember { mutableStateOf<ResumeEntry?>(null) }
+    var refocusRow by remember { mutableStateOf<ContentType?>(null) }
+    val firstMovieRequester = remember { FocusRequester() }
+    val firstSeriesRequester = remember { FocusRequester() }
     val movieRowState = rememberLazyListState()
     val seriesRowState = rememberLazyListState()
     val resumeMovies = remember(continueWatching) { continueWatching.filter { it.type == ContentType.MOVIE }.take(12) }
@@ -395,23 +407,50 @@ private fun HomeContent(
         if (restoreFocusId != null) onRestoreFocusHandled()
     }
 
+    // Keyed on the row only: the list changing after a removal must not cancel this step.
+    val latestMovies by rememberUpdatedState(resumeMovies)
+    val latestSeries by rememberUpdatedState(resumeSeries)
+    LaunchedEffect(refocusRow) {
+        val row = refocusRow ?: return@LaunchedEffect
+        // Wait for the confirmation box to close: a request made while it still holds the
+        // window's focus is dropped, and the remote would then have nothing selected.
+        delay(DIALOG_CLOSE_MS)
+        when {
+            row == ContentType.MOVIE && latestMovies.isNotEmpty() -> firstMovieRequester.requestFocusSafely()
+            row == ContentType.SERIES && latestSeries.isNotEmpty() -> firstSeriesRequester.requestFocusSafely()
+            else -> homeNavRequester.requestFocusSafely()
+        }
+        refocusRow = null
+    }
+    removing?.let { entry ->
+        RemoveResumeDialog(
+            entry = entry,
+            onRemove = {
+                removing = null
+                refocusRow = entry.type
+                onRemoveResume(entry)
+            },
+            onCancel = { removing = null }
+        )
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HeroCarousel(featured = featured, onOpenFeatured = { onOpenItem(it, featured) }, onOpenMovies = { onOpenSection(ContentType.MOVIE) })
 
         if (continueWatching.isEmpty()) {
             Spacer(Modifier.height(16.dp))
             RowTitle("Continue Watching")
-            Text("Start a movie or an episode and it will wait for you here.", color = TextMuted, fontSize = 14.sp)
+            Text("Start a movie or an episode and it will wait for you here.", color = TextMuted, fontSize = 16.sp)
         }
         if (resumeMovies.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            RowTitle("Continue Watching  •  Movies")
-            ResumeRow(resumeMovies, movieRowState, restoreFocusId, resumeRequester, onResume, onViewAllContinue)
+            RowTitle("Continue Watching  •  Movies", hint = "Hold OK to remove")
+            ResumeRow(resumeMovies, movieRowState, restoreFocusId, resumeRequester, firstMovieRequester, onResume, { removing = it }, onViewAllContinue)
         }
         if (resumeSeries.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            RowTitle("Continue Watching  •  Series")
-            ResumeRow(resumeSeries, seriesRowState, restoreFocusId, resumeRequester, onResume, onViewAllContinue)
+            RowTitle("Continue Watching  •  Series", hint = if (resumeMovies.isEmpty()) "Hold OK to remove" else null)
+            ResumeRow(resumeSeries, seriesRowState, restoreFocusId, resumeRequester, firstSeriesRequester, onResume, { removing = it }, onViewAllContinue)
         }
         if (recentMovies.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
@@ -432,11 +471,15 @@ private fun HomeContent(
  * from the row above always lands on a title.
  */
 @Composable
-private fun RowTitle(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(30.dp)) {
-        Box(Modifier.width(4.dp).height(20.dp).clip(RoundedCornerShape(2.dp)).background(LocalLook.current.accent))
+private fun RowTitle(text: String, hint: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(32.dp)) {
+        Box(Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(LocalLook.current.accent))
         Spacer(Modifier.width(10.dp))
-        Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        if (hint != null) {
+            Spacer(Modifier.width(14.dp))
+            Text(hint, color = TextMuted, fontSize = 16.sp)
+        }
     }
     Spacer(Modifier.height(4.dp))
 }
@@ -465,7 +508,7 @@ private fun ViewAllCard(label: String, modifier: Modifier, onClick: () -> Unit) 
     ) {
         Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
         Spacer(Modifier.height(6.dp))
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -475,21 +518,25 @@ private fun ResumeRow(
     state: androidx.compose.foundation.lazy.LazyListState,
     restoreFocusId: String?,
     restoreRequester: FocusRequester,
+    firstRequester: FocusRequester,
     onResume: (ResumeEntry) -> Unit,
+    onLongPress: (ResumeEntry) -> Unit,
     onViewAll: () -> Unit
 ) {
     // Padding leaves room for the focused card to grow without being clipped.
     LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(6.dp)) {
-        itemsIndexed(entries, key = { _, e -> "cw_${e.itemId}" }) { _, entry ->
+        itemsIndexed(entries, key = { _, e -> "cw_${e.itemId}" }) { index, entry ->
             ResumeCard(
                 entry = entry,
+                onLongPress = { onLongPress(entry) },
                 modifier = Modifier
-                    .width(200.dp)
+                    .width(220.dp)
+                    .then(if (index == 0) Modifier.focusRequester(firstRequester) else Modifier)
                     .then(if (entry.itemId == restoreFocusId) Modifier.focusRequester(restoreRequester) else Modifier)
             ) { onResume(entry) }
         }
         item(key = "cw_all") {
-            ViewAllCard("View All", Modifier.width(140.dp).aspectRatio(140f / 112.5f), onViewAll)
+            ViewAllCard("View All", Modifier.width(140.dp).aspectRatio(140f / 123.75f), onViewAll)
         }
     }
 }
@@ -630,13 +677,13 @@ private fun FeaturedSlide(item: MediaItemUi) {
         )
         Row(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("NEW ON MRUNUTV", color = BrandYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("NEW ON MRUNUTV", color = BrandYellow, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(6.dp))
                 Text(item.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 MetaLine(item.year?.toString(), item.rating, item.genre ?: item.category)
                 Spacer(Modifier.height(10.dp))
-                Text("Press OK for details", color = look.accent, fontSize = 13.sp)
+                Text("Press OK for details", color = look.accent, fontSize = 15.sp)
             }
             Spacer(Modifier.width(20.dp))
             ThumbnailImage(
@@ -688,13 +735,18 @@ private fun CategoryTile(
         Spacer(Modifier.width(12.dp))
         Column {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(subtitle, color = Color(0xE6FFFFFF), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Color(0xE6FFFFFF), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun ResumeCard(entry: ResumeEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ResumeCard(
+    entry: ResumeEntry,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
     val look = LocalLook.current
     val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "resumeScale")
@@ -710,6 +762,7 @@ private fun ResumeCard(entry: ResumeEntry, modifier: Modifier = Modifier, onClic
             .clip(shape)
             .border(BorderStroke(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0x33FFFFFF)), shape)
             .onFocusChanged { focused = it.isFocused }
+            .onRemoteLongPress(onClick = onClick, onLongPress = onLongPress)
             .focusable()
             .clickable(onClick = onClick)
     ) {
@@ -731,17 +784,20 @@ private fun ResumeCard(entry: ResumeEntry, modifier: Modifier = Modifier, onClic
             val isEpisode = entry.type == ContentType.SERIES && !entry.seriesTitle.isNullOrBlank()
             Text(
                 if (isEpisode) entry.seriesTitle.orEmpty() else entry.title,
-                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             if (isEpisode) {
-                val number = if (entry.season != null && entry.episodeNum != null) "S${entry.season} E${entry.episodeNum}  •  " else ""
-                Text(number + entry.title, color = Color(0xFFD9D3F0), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Many providers already put "S1E1" in the episode title; don't say it twice.
+                val number = if (entry.season != null && entry.episodeNum != null && !episodeTag.containsMatchIn(entry.title)) {
+                    "S${entry.season} E${entry.episodeNum}  •  "
+                } else ""
+                Text(number + entry.title, color = Color(0xFFD9D3F0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(6.dp))
             // A finished episode hands over to the next one, saved at the start: "Up next".
             if (entry.type == ContentType.SERIES && entry.positionMs <= 0L) {
-                Text("Up next", color = look.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Up next", color = look.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
                     progress = { progress },
@@ -750,7 +806,7 @@ private fun ResumeCard(entry: ResumeEntry, modifier: Modifier = Modifier, onClic
                     modifier = Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 14.sp)
             }
         }
     }
@@ -784,7 +840,7 @@ private fun FavouritesPage(
             Text(
                 "Press Add to favorites on a movie or series page, or the star on a channel, and it will show up here.",
                 color = TextMuted,
-                fontSize = 15.sp
+                fontSize = 17.sp
             )
         } else {
             PosterBrowser(
@@ -801,11 +857,39 @@ private fun FavouritesPage(
 }
 
 @Composable
-private fun ContinuePage(entries: List<ResumeEntry>, onResume: (ResumeEntry) -> Unit) {
+private fun ContinuePage(
+    entries: List<ResumeEntry>,
+    onResume: (ResumeEntry) -> Unit,
+    onRemoveResume: (ResumeEntry) -> Unit
+) {
+    var removing by remember { mutableStateOf<ResumeEntry?>(null) }
+    var refocus by remember { mutableStateOf(false) }
+    val firstRequester = remember { FocusRequester() }
+    val latestEntries by rememberUpdatedState(entries)
+    LaunchedEffect(refocus) {
+        if (!refocus) return@LaunchedEffect
+        delay(DIALOG_CLOSE_MS)
+        if (latestEntries.isNotEmpty()) firstRequester.requestFocusSafely()
+        refocus = false
+    }
+    removing?.let { entry ->
+        RemoveResumeDialog(
+            entry = entry,
+            onRemove = {
+                removing = null
+                refocus = true
+                onRemoveResume(entry)
+            },
+            onCancel = { removing = null }
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         PageTitle("Continue Watching")
+        if (entries.isNotEmpty()) {
+            Text("Hold OK on a title to remove it.", color = TextMuted, fontSize = 17.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
         if (entries.isEmpty()) {
-            Text("Nothing in progress yet.", color = TextMuted, fontSize = 15.sp)
+            Text("Nothing in progress yet.", color = TextMuted, fontSize = 17.sp)
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 200.dp),
@@ -815,7 +899,11 @@ private fun ContinuePage(entries: List<ResumeEntry>, onResume: (ResumeEntry) -> 
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(entries.size, key = { "cwp_${entries[it].itemId}" }) { i ->
-                    ResumeCard(entries[i]) { onResume(entries[i]) }
+                    ResumeCard(
+                        entry = entries[i],
+                        onLongPress = { removing = entries[i] },
+                        modifier = if (i == 0) Modifier.focusRequester(firstRequester) else Modifier
+                    ) { onResume(entries[i]) }
                 }
             }
         }
@@ -827,7 +915,8 @@ private fun SettingsPage(
     accountLines: List<String>,
     onOpenAppearance: () -> Unit,
     onOpenSource: () -> Unit,
-    onSyncAll: () -> Unit
+    onSyncAll: () -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     val context = LocalContext.current
     val version = remember {
@@ -851,12 +940,91 @@ private fun SettingsPage(
                 colors = listOf(Color(0xFFC8670C), Color(0xFFEE9A22)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onSyncAll
             )
+            CategoryTile(
+                title = "Updates", subtitle = if (version.isNotBlank()) "Version $version  •  Check now" else "Check now",
+                icon = Icons.Default.SystemUpdate,
+                colors = listOf(Color(0xFF8E2A9E), Color(0xFFD03A8C)), loading = false, modifier = Modifier.weight(1f),
+                onClick = onCheckUpdates
+            )
         }
         Spacer(Modifier.height(22.dp))
-        Text("Account", color = TextMuted, fontSize = 13.sp)
+        Text("Account", color = TextMuted, fontSize = 15.sp)
         Spacer(Modifier.height(6.dp))
-        accountLines.forEach { Text(it, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+        accountLines.forEach { Text(it, color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(bottom = 4.dp)) }
         Spacer(Modifier.height(16.dp))
-        if (version.isNotBlank()) Text("MrunuTV $version", color = TextMuted, fontSize = 13.sp)
+        if (version.isNotBlank()) Text("MrunuTV $version", color = TextMuted, fontSize = 15.sp)
+    }
+}
+
+private const val DIALOG_CLOSE_MS = 300L
+
+private val episodeTag = Regex("""S\d+\s*E\d+""", RegexOption.IGNORE_CASE)
+
+/** Asks before taking a title off Continue Watching. Focus starts on Remove. */
+@Composable
+private fun RemoveResumeDialog(entry: ResumeEntry, onRemove: () -> Unit, onCancel: () -> Unit) {
+    val look = LocalLook.current
+    val removeRequester = remember { FocusRequester() }
+    val name = if (entry.type == ContentType.SERIES && !entry.seriesTitle.isNullOrBlank()) entry.seriesTitle else entry.title
+    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Column(
+            Modifier
+                .width(480.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(look.skin.card)
+                .padding(26.dp)
+        ) {
+            Text("Remove from Continue Watching?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            Text(name, color = Color.White, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (entry.type == ContentType.SERIES) "The series leaves the row. Its episodes stay in Series."
+                else "Its saved place is forgotten. The movie stays in Movies.",
+                color = TextMuted,
+                fontSize = 16.sp
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Button(
+                    onClick = onRemove,
+                    colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent),
+                    modifier = Modifier.focusRequester(removeRequester)
+                ) { Text("Remove", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                OutlinedButton(onClick = onCancel) { Text("Cancel", color = Color.White, fontSize = 18.sp) }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { removeRequester.requestFocusSafely() }
+}
+
+/**
+ * OK on the remote opens the card; holding OK (or pressing Menu) calls [onLongPress]. Handled
+ * here because a held OK only sends repeated key-downs, which the click handling ignores.
+ */
+private fun Modifier.onRemoteLongPress(onClick: () -> Unit, onLongPress: () -> Unit): Modifier = composed {
+    var longFired by remember { mutableStateOf(false) }
+    onPreviewKeyEvent { ev ->
+        when (ev.key) {
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                when (ev.type) {
+                    KeyEventType.KeyDown -> {
+                        if (ev.nativeKeyEvent.repeatCount == 0) {
+                            longFired = false
+                        } else if (!longFired) {
+                            longFired = true
+                            onLongPress()
+                        }
+                    }
+                    KeyEventType.KeyUp -> if (!longFired) onClick()
+                }
+                true
+            }
+            Key.Menu -> {
+                if (ev.type == KeyEventType.KeyUp) onLongPress()
+                true
+            }
+            else -> false
+        }
     }
 }

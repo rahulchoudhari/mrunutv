@@ -177,6 +177,16 @@ class CredentialsStore(context: Context) {
         return trimmed
     }
 
+    /** Takes a title off Continue Watching; for an episode, the whole series goes. */
+    fun removeResumeEntry(entry: ResumeEntry): List<ResumeEntry> {
+        val remaining = loadContinueWatching().filterNot {
+            it.itemId == entry.itemId ||
+                (entry.type == ContentType.SERIES && entry.seriesId != null && it.type == ContentType.SERIES && it.seriesId == entry.seriesId)
+        }
+        prefs.edit().putString(KEY_CONTINUE_WATCHING, gson.toJson(remaining)).apply()
+        return remaining
+    }
+
     private fun resumeEntryFor(item: MediaItemUi, positionMs: Long, durationMs: Long): ResumeEntry {
         val subtitle = if (item.type == ContentType.SERIES && item.season != null && item.episodeNum != null) {
             "${item.seriesTitle ?: item.category} • S${item.season}E${item.episodeNum}"

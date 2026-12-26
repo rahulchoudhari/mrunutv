@@ -152,7 +152,9 @@ fun HomeScreen(
     homePage: HomePage = HomePage.HOME,
     onHomePageChange: (HomePage) -> Unit = {},
     lastSection: ContentType? = null,
-    onResumeEntry: ((com.mrunutv.player.data.ResumeEntry) -> Unit)? = null
+    onResumeEntry: ((com.mrunutv.player.data.ResumeEntry) -> Unit)? = null,
+    onCheckUpdates: () -> Unit = {},
+    onRemoveResume: (com.mrunutv.player.data.ResumeEntry) -> Unit = {}
 ) {
     // Opens by itself on first launch, when no provider has been entered yet.
     var showSetupDialog by remember { mutableStateOf(!credentials.isConfigured) }
@@ -291,6 +293,8 @@ fun HomeScreen(
                     onOpenSection(ContentType.SERIES, true)
                 },
                 onResume = resumeEntry,
+                onRemoveResume = onRemoveResume,
+                onCheckUpdates = onCheckUpdates,
                 onOpenItem = openItem
             )
         } else Column(modifier = Modifier.fillMaxSize()) {
@@ -313,7 +317,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("MrunuTv", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(nowText, color = TextMuted, fontSize = 12.sp)
+                        Text(nowText, color = TextMuted, fontSize = 14.sp)
                     }
                 }
 
@@ -321,7 +325,7 @@ fun HomeScreen(
                     Text(
                         syncNotice,
                         color = AccentTeal,
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 18.dp)
@@ -559,7 +563,7 @@ fun HomeScreen(
                         Text(
                             "CATEGORIES (${categories.size})",
                             color = AccentTeal,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
                         )
@@ -567,7 +571,7 @@ fun HomeScreen(
                             value = categoryQuery,
                             onValueChange = { categoryQuery = it },
                             placeholder = "Search categories",
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                         )
                         LazyColumn(
@@ -603,7 +607,7 @@ fun HomeScreen(
                                     Text(
                                         text = cat,
                                         color = fg,
-                                        fontSize = 13.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -612,7 +616,7 @@ fun HomeScreen(
                                     Text(
                                         text = category.itemCount.toString(),
                                         color = fg.copy(alpha = if (isSelected) 0.85f else 0.72f),
-                                        fontSize = 11.sp,
+                                        fontSize = 13.sp,
                                         modifier = Modifier.padding(start = 6.dp)
                                     )
                                     if (isSelected) {
@@ -780,7 +784,7 @@ private fun HeaderChipButton(icon: ImageVector, label: String, onClick: () -> Un
     ) {
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -803,7 +807,7 @@ internal fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
-        Text(label, color = fg, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Text(label, color = fg, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
@@ -837,8 +841,8 @@ private fun MediaListRow(
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.category, color = TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.category, color = TextMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (isNew) NewBadge(Modifier.padding(end = 6.dp))
         IconButton(onClick = onToggleFavorite) {
@@ -891,7 +895,7 @@ private fun DashboardHeroTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(subtitle, color = Color.White, fontSize = 12.sp)
+            Text(subtitle, color = Color.White, fontSize = 14.sp)
             IconButton(onClick = onRefresh, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
             }
@@ -921,7 +925,7 @@ private fun QuickActionTile(
     ) {
         Icon(icon, contentDescription = title, tint = AccentTeal.takeIf { !focused } ?: Color(0xFF061022), modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
-        Text(title, color = if (focused) Color(0xFF061022) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = if (focused) Color(0xFF061022) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -981,7 +985,7 @@ private fun MasterSearchDialog(
                     Spacer(Modifier.width(10.dp))
                     Text("Search", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Text("${allItems.size} titles", color = TextMuted, fontSize = 13.sp)
+                    Text("${allItems.size} titles", color = TextMuted, fontSize = 15.sp)
                     Spacer(Modifier.width(12.dp))
                     TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
                 }
@@ -1073,10 +1077,10 @@ private fun RecentSearchesPanel(
                 "Press OK on the search box and type a channel, movie or series. " +
                     "Dots, spaces and accents don't matter, and words can be in any order.",
                 color = TextMuted,
-                fontSize = 14.sp
+                fontSize = 16.sp
             )
         } else {
-            Text("Recent searches", color = TextMuted, fontSize = 13.sp)
+            Text("Recent searches", color = TextMuted, fontSize = 15.sp)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1113,7 +1117,7 @@ private fun SearchResultRow(item: MediaItemUi, modifier: Modifier, onClick: () -
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(item.title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             MetaLine(item.year?.toString(), item.rating, item.category)
         }
         val typeLabel = when (item.type) {
@@ -1121,7 +1125,7 @@ private fun SearchResultRow(item: MediaItemUi, modifier: Modifier, onClick: () -
             ContentType.MOVIE -> "MOVIE"
             ContentType.SERIES -> "SERIES"
         }
-        Text(typeLabel, color = look.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(typeLabel, color = look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1200,7 +1204,7 @@ private fun SourceDialog(
                 if (firstRun) {
                     Text(
                         "Enter the server address, username and password from your IPTV provider. They're saved only on this device. You can change them later in Settings > Source.",
-                        color = TextMuted, fontSize = 13.sp
+                        color = TextMuted, fontSize = 15.sp
                     )
                 }
                 val field: @Composable (Int, String, String, KeyboardType, VisualTransformation, (String) -> Unit) -> Unit =
@@ -1386,7 +1390,7 @@ private fun TvSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 14.sp,
+    fontSize: TextUnit = 16.sp,
     startEditing: Boolean = false,
     onStartEditingConsumed: () -> Unit = {},
     requestInitialFocus: Boolean = false,
