@@ -1,10 +1,10 @@
 # MrunuTV
 
-An IPTV player for Fire TV and Android TV, built with Kotlin, Jetpack Compose and AndroidX Media3. It works with any Xtream Codes provider: Live TV, Movies and Series, with poster browsing, full-screen search, favourites, Continue Watching, audio and subtitle choice, and a catalog that syncs itself every 12 hours.
+An IPTV player for Fire TV and Android TV, built with Kotlin, Jetpack Compose and AndroidX Media3. It works with any Xtream Codes provider: Live TV, Movies and Series, with a home screen of Continue Watching and Recently Added rows, poster browsing, full-screen search, favourites, a language filter, audio and subtitle choice, a catalog that syncs itself every 12 hours, and updates from inside the app.
 
 MrunuTV comes with no provider built in. You enter your own server, username and password on first launch.
 
-What changed in each version is in the [Changelog](CHANGELOG.md).
+What changed in each version is in the [Changelog](CHANGELOG.md). MrunuTV is free; if you enjoy it, you can [buy me a coffee ☕](#buy-me-a-coffee-).
 
 ## Install on a Fire TV
 
@@ -13,7 +13,8 @@ What changed in each version is in the [Changelog](CHANGELOG.md).
 1. Open **Settings > My Fire TV > Developer Options**. If you don't see Developer Options, open **Settings > My Fire TV > About** and press OK on the device name 7 times.
 2. Turn on **ADB debugging**.
 3. To install with the Downloader app, also turn on **Install unknown apps** for Downloader.
-4. Note the Fire TV's IP address under **Settings > My Fire TV > About > Network**.
+4. So MrunuTV can install its own updates: on Fire OS 7 and later, the first update asks you to turn on **Install unknown apps** for MrunuTV; on older Fire TVs, turn on **Apps from Unknown Sources** in Developer Options.
+5. Note the Fire TV's IP address under **Settings > My Fire TV > About > Network**.
 
 ### 2. Install the app
 
@@ -60,6 +61,14 @@ To install an APK you already downloaded, pass its path instead: `./scripts/inst
 
 MrunuTV opens a **Welcome** screen. Enter the server address, username and password from your IPTV provider and press **Save & Reload**. They're saved only on the TV, and you can change them later in **Settings > Source**.
 
+## Using MrunuTV
+
+- **Home** shows a rotating banner of new titles, then Continue Watching (Movies and Series), then Recently Added. Each row ends with a View All card.
+- **Continue Watching:** a finished episode is replaced by the next one ("Up next"). Hold **OK** (or press **Menu**) on a card to remove it.
+- **Settings > Languages:** pick the languages you watch. Home shows only those; Movies, Series and Search show them first, with a **Languages: Mine / All** switch. Titles with no language always show.
+- **Settings > Appearance** changes the skin, highlight color and text size; **Settings > Source** changes your provider.
+- **Back** twice on the home screen closes the app.
+
 ## Updating
 
 From 23.0.8 on, MrunuTV updates itself: once a day it checks for a new release and shows **Update available**. Choose **Update now**, then press **Install** on the Fire TV screen that opens. You can also check any time in **Settings > Updates**. Your provider, favourites and resume points are kept.
@@ -75,6 +84,7 @@ If the install fails with "signatures do not match", the app on the TV was signe
 | `Connection refused` | ADB debugging is off on the TV, or the IP belongs to another device. |
 | `Operation timed out` | Wrong IP, the TV is asleep, or the computer is on a different Wi-Fi network. |
 | `unauthorized` | Accept the "Allow USB debugging" prompt on the TV, then run the script again. |
+| Update downloads but no Install screen appears, or it says installing is blocked | Allow MrunuTV to install apps (see step 4 of "Prepare the Fire TV"), then choose **Update now** again. |
 | Old or blurry icon on the Fire TV home screen | Restart the Fire TV once (Settings > My Fire TV > Restart); it caches app images. |
 
 ## For maintainers
