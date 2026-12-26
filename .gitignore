@@ -11,3 +11,4 @@ local.properties
 *.b64
 # Private adb download made by the install scripts
 .tools/
+.kotlin/

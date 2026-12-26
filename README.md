@@ -4,7 +4,7 @@ An IPTV player for Fire TV and Android TV, built with Kotlin, Jetpack Compose an
 
 MrunuTV comes with no provider built in. You enter your own server, username and password on first launch.
 
-What changed in each version is in the [Changelog](CHANGELOG.md). MrunuTV is free; if you enjoy it, you can [buy me a coffee ☕](#buy-me-a-coffee-).
+Website: **[rahulchoudhari.github.io/mrunutv](https://rahulchoudhari.github.io/mrunutv/)**. What changed in each version is in the [Changelog](CHANGELOG.md). MrunuTV is free; if you enjoy it, you can [buy me a coffee ☕](#buy-me-a-coffee-).
 
 ## Install on a Fire TV
 
