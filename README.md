@@ -62,7 +62,9 @@ MrunuTV opens a **Welcome** screen. Enter the server address, username and passw
 
 ## Updating
 
-Install the new release the same way. Your provider, favourites and resume points are kept.
+From 23.0.8 on, MrunuTV updates itself: once a day it checks for a new release and shows **Update available**. Choose **Update now**, then press **Install** on the Fire TV screen that opens. You can also check any time in **Settings > Updates**. Your provider, favourites and resume points are kept.
+
+To update an older version, install the new release the same way as the first time.
 
 If the install fails with "signatures do not match", the app on the TV was signed with a different key (for example a build from before 23.0). Add `--fresh` on Mac or Linux, or `-Fresh` on Windows, to replace it. This clears the app's saved settings once.
 
@@ -104,6 +106,15 @@ This runs `assembleRelease` and installs the APK. Without a release key it signs
 ### How catalog sync works
 
 Live TV, Movies and Series are saved on the device after each sync. The next sync runs 12 hours after the last successful one (WorkManager, network required), or when you press Sync. Each sync first asks the server whether the catalog changed, skips catalogs whose content is identical, and otherwise compares the new list with the saved one, marking new titles for 3 days. WorkManager 2.10.5 is used to keep the API 22 minimum.
+
+## Buy me a coffee ☕
+
+MrunuTV is free. If you enjoy it and would like to say thanks, you can send a tip. It's for the app only, not for channels or any IPTV subscription.
+
+- PayPal: [paypal.me/rahulchoudhari85](https://www.paypal.me/rahulchoudhari85)
+- Venmo: [venmo.com/u/rchoudhari](https://venmo.com/u/rchoudhari)
+
+On the TV, **Settings > Support** shows both as QR codes to scan with your phone.
 
 ## License
 

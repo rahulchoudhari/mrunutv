@@ -162,6 +162,7 @@ fun HomeScreen(
     var showSetupDialog by remember { mutableStateOf(!credentials.isConfigured) }
     var showAppearance by remember { mutableStateOf(false) }
     var showLanguages by remember { mutableStateOf(false) }
+    var showSupport by remember { mutableStateOf(false) }
     // The search screen hides while a detail page opened from it is showing, and comes back on Back.
     val searchVisible = showSearch && selectedSeries == null && selectedMovie == null
     var selectedSeason by remember(selectedSeries) { mutableStateOf<Int?>(null) }
@@ -300,6 +301,7 @@ fun HomeScreen(
                 onResume = resumeEntry,
                 onRemoveResume = onRemoveResume,
                 onCheckUpdates = onCheckUpdates,
+                onOpenSupport = { showSupport = true },
                 onOpenItem = openItem
             )
         } else Column(modifier = Modifier.fillMaxSize()) {
@@ -749,6 +751,8 @@ fun HomeScreen(
             onDismiss = { showLanguages = false }
         )
     }
+
+    if (showSupport) SupportDialog(onDismiss = { showSupport = false })
 
     if (showAppearance) {
         AppearanceDialog(

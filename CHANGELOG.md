@@ -4,6 +4,7 @@ Newest first. Installation steps are in the [README](README.md).
 
 ## 23.0.x (December 2026)
 
+- **Support MrunuTV:** Settings > Support shows PayPal and Venmo QR codes for an optional tip, with the links written out. It only opens from Settings. The README has the same links, and the repository page has a Sponsor button.
 - **Languages:** Settings > Languages lists the languages in your catalog with how many titles each has (read from title tags like "(Telugu)" and from category names). Pick the ones you watch: Home's banner and Recently Added rows show only those, Movies and Series get a "Languages: Mine / All" filter (on by default; picking a category shows all of it), categories in your languages move to the top (Live TV too), and Search lists your languages first. Titles with no language always show. Choose none for every language.
 - Copies built on a computer for testing no longer offer updates by themselves (they carry the placeholder version 23.0). Settings tiles have shorter labels so they fit the larger text.
 - **Updates from inside the app:** once a day MrunuTV checks GitHub Releases. When there is a newer version it shows "Update available"; Update now downloads it and opens the Fire TV install screen, where you press Install. Your provider, favourites and Continue Watching are kept. Settings has an Updates tile with the version and Check now. The box never appears over a playing video. On Android 8 and later the Fire TV asks once to allow MrunuTV to install apps.

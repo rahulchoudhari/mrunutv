@@ -93,6 +93,7 @@ internal fun HomeShell(
     onResume: (ResumeEntry) -> Unit,
     onRemoveResume: (ResumeEntry) -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenSupport: () -> Unit,
     onOpenItem: (MediaItemUi, List<MediaItemUi>) -> Unit
 ) {
     val homeNavRequester = remember { FocusRequester() }
@@ -158,7 +159,8 @@ internal fun HomeShell(
                         languagesSummary = languagesSummary,
                         onOpenSource = onOpenSource,
                         onSyncAll = onSyncAll,
-                        onCheckUpdates = onCheckUpdates
+                        onCheckUpdates = onCheckUpdates,
+                        onOpenSupport = onOpenSupport
                     )
                 }
             }
@@ -922,7 +924,8 @@ private fun SettingsPage(
     languagesSummary: String,
     onOpenSource: () -> Unit,
     onSyncAll: () -> Unit,
-    onCheckUpdates: () -> Unit
+    onCheckUpdates: () -> Unit,
+    onOpenSupport: () -> Unit
 ) {
     val context = LocalContext.current
     val version = remember {
@@ -960,7 +963,11 @@ private fun SettingsPage(
                 colors = listOf(Color(0xFF8E2A9E), Color(0xFFD03A8C)), loading = false, modifier = Modifier.weight(1f),
                 onClick = onCheckUpdates
             )
-            Spacer(Modifier.weight(1f))
+            CategoryTile(
+                title = "Support", subtitle = "Buy me a coffee", icon = Icons.Default.Coffee,
+                colors = listOf(Color(0xFF8A5A2B), Color(0xFFC78A4A)), loading = false, modifier = Modifier.weight(1f),
+                onClick = onOpenSupport
+            )
         }
         Spacer(Modifier.height(22.dp))
         Text("Account", color = TextMuted, fontSize = 15.sp)
