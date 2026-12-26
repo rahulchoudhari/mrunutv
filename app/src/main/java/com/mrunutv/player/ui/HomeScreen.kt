@@ -201,12 +201,14 @@ fun HomeScreen(
     }
 
     // Home screen data (v22.4)
-    val featured = remember(movieItems) {
-        movieItems.asSequence()
-            .filter { !it.logoUrl.isNullOrBlank() }
-            .sortedByDescending { it.addedEpochSeconds }
-            .take(3)
-            .toList()
+    // Newest first, for the Recently Added rows and the banner (one sort per catalog change).
+    val recentMovies = remember(movieItems) { newestWithArt(movieItems) }
+    val recentSeries = remember(seriesItems) { newestWithArt(seriesItems) }
+    // The banner alternates the three newest movies and the three newest series.
+    val featured = remember(recentMovies, recentSeries) {
+        val movies = recentMovies.take(3)
+        val series = recentSeries.take(3)
+        (0 until maxOf(movies.size, series.size)).flatMap { listOfNotNull(movies.getOrNull(it), series.getOrNull(it)) }
     }
     val favoriteItems = remember(favoriteIds, liveItems, movieItems, seriesItems) {
         if (favoriteIds.isEmpty()) emptyList()
@@ -262,12 +264,11 @@ fun HomeScreen(
             HomeShell(
                 page = homePage,
                 onPageChange = onHomePageChange,
-                liveCount = liveItems.size,
-                movieCount = movieItems.size,
-                seriesCount = seriesItems.size,
                 newCounts = newCounts,
                 loadingSection = loadingSection,
                 featured = featured,
+                recentMovies = recentMovies,
+                recentSeries = recentSeries,
                 continueWatching = continueWatching,
                 favorites = favoriteItems,
                 favoriteIds = favoriteIds,
@@ -743,6 +744,24 @@ fun HomeScreen(
         )
     }
 }
+
+/**
+ * The newest titles that have a poster, for the home rows. A title the provider lists once per
+ * language ("Show (Tamil)", "Show (Telugu)") appears once, as its newest version.
+ */
+private fun newestWithArt(items: List<MediaItemUi>, limit: Int = 20): List<MediaItemUi> =
+    items.asSequence()
+        .filter { !it.logoUrl.isNullOrBlank() }
+        .sortedByDescending { it.addedEpochSeconds }
+        .distinctBy { baseTitle(it.title) }
+        .take(limit)
+        .toList()
+
+private val bracketed = Regex("""\([^)]*\)|\[[^\]]*]""")
+
+/** The title without bracketed tags such as language, year or quality: "Dada (2026) (Telugu)" -> "dada". */
+internal fun baseTitle(title: String): String =
+    title.replace(bracketed, " ").replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT).ifEmpty { title.lowercase(Locale.ROOT) }
 
 @Composable
 private fun HeaderChipButton(icon: ImageVector, label: String, onClick: () -> Unit) {

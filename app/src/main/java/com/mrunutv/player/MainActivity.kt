@@ -20,6 +20,7 @@ import com.mrunutv.player.ui.LocalLook
 import com.mrunutv.player.ui.Looks
 import com.mrunutv.player.ui.VideoPlayerScreen
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -151,7 +152,10 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onSaveResumePosition = { item, pos, dur ->
-                            continueWatching = store.saveResumeEntry(item, pos, dur)
+                            // The episode after this one, so a finished episode hands over to it.
+                            val at = playbackQueue.indexOfFirst { it.id == item.id }
+                            val next = if (at >= 0) playbackQueue.getOrNull(at + 1) else null
+                            continueWatching = store.saveResumeEntry(item, pos, dur, next)
                         },
                         onActiveItemChanged = { item ->
                             val idx = playbackQueue.indexOfFirst { it.id == item.id }
@@ -222,7 +226,7 @@ class MainActivity : ComponentActivity() {
                             seriesUpdated = 0L
                             refreshAccount()
                             preloadAllCaches()
-                            loadSection(ContentType.LIVE, true)
+                            syncMissingCatalogs()
                         },
                         sectionQuery = sectionQuery,
                         onSectionQueryChange = { sectionQuery = it },
@@ -273,7 +277,7 @@ class MainActivity : ComponentActivity() {
             refreshAccount()
             scheduleAutoSyncIfNeeded()
             // A provider set from the install script has nothing saved yet, so start its first sync.
-            if (!repo.hasCache(credsState, ContentType.LIVE)) loadSection(ContentType.LIVE, true)
+            syncMissingCatalogs()
         }
     }
 
@@ -354,6 +358,22 @@ class MainActivity : ComponentActivity() {
             syncNotice = null
             if (isPlayerOpen) return@launch
             if (queue != null && index >= 0) play(queue, index) else play(listOf(single), 0)
+        }
+    }
+
+    /**
+     * Downloads Live TV, Movies and Series that have nothing saved yet, one after another, so the
+     * home rows fill in on first start without three big downloads at once on a small Fire TV.
+     */
+    private fun syncMissingCatalogs() {
+        val creds = credsState
+        lifecycleScope.launch {
+            for (type in ContentType.entries) {
+                if (creds != credsState) return@launch
+                if (repo.hasCache(creds, type)) continue
+                loadSection(type, true)
+                while (loadingSection == type) delay(500L)
+            }
         }
     }
 

@@ -144,43 +144,60 @@ class CredentialsStore(context: Context) {
         }
     }
 
-    fun saveResumeEntry(item: MediaItemUi, positionMs: Long, durationMs: Long): List<ResumeEntry> {
+    /**
+     * Saves where [item] stopped. A finished episode is replaced by [next], the episode after it,
+     * so the series stays in Continue Watching ready to go on. A stop in the first seconds
+     * (a stream that never started, or a quick look) leaves the list as it was.
+     */
+    fun saveResumeEntry(
+        item: MediaItemUi,
+        positionMs: Long,
+        durationMs: Long,
+        next: MediaItemUi? = null
+    ): List<ResumeEntry> {
         if (item.type == ContentType.LIVE || item.streamUrl.isBlank()) return loadContinueWatching()
         val current = loadContinueWatching().toMutableList()
         val nearEnd = durationMs > 0L && positionMs > durationMs - 20_000L
         val tooShort = positionMs < 10_000L
+        if (tooShort && !nearEnd) return current
 
         current.removeAll { it.itemId == item.id || (item.seriesId != null && it.seriesId == item.seriesId && it.type == ContentType.SERIES) }
 
-        if (!nearEnd && !tooShort) {
-            val subtitle = if (item.type == ContentType.SERIES && item.season != null && item.episodeNum != null) {
-                "${item.seriesTitle ?: item.category} • S${item.season}E${item.episodeNum}"
-            } else {
-                item.category
-            }
-            current.add(
-                0,
-                ResumeEntry(
-                    itemId = item.id,
-                    title = item.title,
-                    subtitle = subtitle,
-                    type = item.type,
-                    streamUrl = item.streamUrl,
-                    logoUrl = item.logoUrl,
-                    positionMs = positionMs.coerceAtLeast(0L),
-                    durationMs = durationMs.coerceAtLeast(0L),
-                    updatedAtMs = System.currentTimeMillis(),
-                    seriesId = item.seriesId,
-                    seriesTitle = item.seriesTitle,
-                    season = item.season,
-                    episodeNum = item.episodeNum
-                )
-            )
+        val upNext = next?.takeIf {
+            item.type == ContentType.SERIES && it.type == ContentType.SERIES &&
+                it.streamUrl.isNotBlank() && it.seriesId != null && it.seriesId == item.seriesId
+        }
+        when {
+            !nearEnd -> current.add(0, resumeEntryFor(item, positionMs, durationMs))
+            upNext != null -> current.add(0, resumeEntryFor(upNext, 0L, 0L))
         }
 
         val trimmed = current.take(24)
         prefs.edit().putString(KEY_CONTINUE_WATCHING, gson.toJson(trimmed)).apply()
         return trimmed
+    }
+
+    private fun resumeEntryFor(item: MediaItemUi, positionMs: Long, durationMs: Long): ResumeEntry {
+        val subtitle = if (item.type == ContentType.SERIES && item.season != null && item.episodeNum != null) {
+            "${item.seriesTitle ?: item.category} • S${item.season}E${item.episodeNum}"
+        } else {
+            item.category
+        }
+        return ResumeEntry(
+            itemId = item.id,
+            title = item.title,
+            subtitle = subtitle,
+            type = item.type,
+            streamUrl = item.streamUrl,
+            logoUrl = item.logoUrl,
+            positionMs = positionMs.coerceAtLeast(0L),
+            durationMs = durationMs.coerceAtLeast(0L),
+            updatedAtMs = System.currentTimeMillis(),
+            seriesId = item.seriesId,
+            seriesTitle = item.seriesTitle,
+            season = item.season,
+            episodeNum = item.episodeNum
+        )
     }
 
     /**

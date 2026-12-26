@@ -4,6 +4,12 @@ Newest first. Installation steps are in the [README](README.md).
 
 ## 23.0.x (December 2026)
 
+- **Home screen rows:** the four colored tiles are gone. Under the banner: Continue Watching split into Movies and Series, then Recently Added Movies and Recently Added Series. Each row ends with a View All card, so Down from the row above always lands on a title.
+- **Banner shows the whole brand art** as a circle, no longer cropping the head, with "Relax… It's TV Time!". It rotates through the three newest movies and the three newest series.
+- **One card per show:** titles the provider lists once per language ("Show (Tamil)", "Show (Telugu)") appear once in Recently Added, as the newest version.
+- **Side menu badges:** Live TV, Movies and Series show a spinner while their list updates, and how many titles are new.
+- **Finished episodes hand over to the next one:** finishing an episode (or pressing Back during the next-episode countdown) keeps the series in Continue Watching as "Up next" on the following episode, instead of dropping it. Stopping in the first 10 seconds no longer removes a title's saved place.
+- **First start downloads everything:** Live TV, Movies and Series are downloaded one after another, so the home rows fill in without opening each section.
 - **No built-in provider.** The app ships with no server, username or password. On first launch it asks for them ("Welcome to MrunuTV"), saves them only on the device, and they can be changed later in Settings > Source. Save stays off until all three are filled in.
 - **New brand art** for the app icon, the Fire TV home-screen banner, the side menu and the home banner.
 - **Release builds on GitHub Actions** (`.github/workflows/release.yml`).

@@ -335,7 +335,7 @@ internal fun MetaLine(year: String?, rating: Double?, extra: String?) {
 }
 
 @Composable
-private fun PosterCard(
+internal fun PosterCard(
     item: MediaItemUi,
     isFavorite: Boolean,
     isNew: Boolean,
