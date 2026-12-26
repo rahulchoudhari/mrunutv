@@ -78,13 +78,13 @@ internal fun UpdateDialog(
             }
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Button(
+                TvButton(
                     onClick = onUpdateNow,
                     enabled = !downloading,
                     colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent),
                     modifier = Modifier.focusRequester(updateRequester)
                 ) { Text("Update now", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-                OutlinedButton(onClick = onLater) {
+                TvOutlinedButton(onClick = onLater) {
                     Text(if (downloading) "Cancel" else "Later", color = Color.White, fontSize = 18.sp)
                 }
             }

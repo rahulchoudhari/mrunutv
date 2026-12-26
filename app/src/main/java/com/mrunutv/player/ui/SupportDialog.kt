@@ -81,7 +81,7 @@ internal fun SupportDialog(onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(22.dp))
-            Button(
+            TvButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent),
                 modifier = Modifier.focusRequester(closeRequester)

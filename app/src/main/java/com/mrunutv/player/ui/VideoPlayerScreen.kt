@@ -87,7 +87,7 @@ fun VideoPlayerScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("No playable stream URL", color = Color.White, fontSize = 18.sp)
-                Button(onClick = onExitPlayer) { Text("Back") }
+                TvButton(onClick = onExitPlayer) { Text("Back") }
             }
         }
         return
@@ -579,7 +579,7 @@ fun VideoPlayerScreen(
                     fontSize = 15.sp
                 )
                 if (stallSeconds >= 8 && !currentItem?.fallbackUrl.isNullOrBlank()) {
-                    Button(
+                    TvButton(
                         onClick = {
                             usedFallback = true
                             fallbackAttempted = true
@@ -606,7 +606,7 @@ fun VideoPlayerScreen(
                 Text("Stream Unavailable", color = Color(0xFFFF8A80), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(playbackError!!, color = Color(0xFFD5DBEF), fontSize = 16.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = {
+                    TvButton(onClick = {
                         currentItem?.let {
                             usedFallback = false
                             fallbackAttempted = false
@@ -614,7 +614,7 @@ fun VideoPlayerScreen(
                         }
                     }) { Text("Retry") }
                     if (!currentItem?.fallbackUrl.isNullOrBlank()) {
-                        OutlinedButton(onClick = {
+                        TvOutlinedButton(onClick = {
                             currentItem?.fallbackUrl?.let {
                                 usedFallback = true
                                 fallbackAttempted = true
@@ -622,7 +622,7 @@ fun VideoPlayerScreen(
                             }
                         }) { Text("Try Alt Format", color = Color.White) }
                     }
-                    OutlinedButton(onClick = onExitPlayer) { Text("Back", color = Color.White) }
+                    TvOutlinedButton(onClick = onExitPlayer) { Text("Back", color = Color.White) }
                 }
             }
         }
@@ -663,16 +663,16 @@ fun VideoPlayerScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (audioChoices.size > 1) {
-                        OutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_AUDIO }) {
+                        TvOutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_AUDIO }) {
                             Text("Audio", color = Color.White, fontSize = 14.sp)
                         }
                     }
                     if (textChoices.isNotEmpty()) {
-                        OutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_TEXT }) {
+                        TvOutlinedButton(onClick = { trackPickerType = C.TRACK_TYPE_TEXT }) {
                             Text("Subtitles", color = Color.White, fontSize = 14.sp)
                         }
                     }
-                    OutlinedButton(onClick = {
+                    TvOutlinedButton(onClick = {
                         resizeMode = nextResizeMode(resizeMode)
                         onResizeModeChange(resizeMode)
                         statusBadge = "Picture: ${resizeModeLabel(resizeMode)}"
@@ -680,7 +680,7 @@ fun VideoPlayerScreen(
                         Text(resizeModeLabel(resizeMode), color = Color.White, fontSize = 14.sp)
                     }
                     if (!currentItem?.fallbackUrl.isNullOrBlank()) {
-                        OutlinedButton(
+                        TvOutlinedButton(
                             onClick = {
                                 val nextUrl = if (usedFallback) currentItem!!.streamUrl else currentItem!!.fallbackUrl!!
                                 usedFallback = !usedFallback
@@ -802,7 +802,7 @@ fun VideoPlayerScreen(
                 Text(upNext.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                    TvButton(
                         onClick = {
                             nextUpSeconds = null
                             stepItem(1)
@@ -810,7 +810,7 @@ fun VideoPlayerScreen(
                         modifier = Modifier.focusRequester(nextUpFocusRequester),
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF061022))
                     ) { Text("Play now") }
-                    OutlinedButton(onClick = {
+                    TvOutlinedButton(onClick = {
                         nextUpSeconds = null
                         showOverlay = true
                     }) { Text("Cancel", color = Color.White) }
@@ -833,7 +833,7 @@ fun VideoPlayerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     choices.forEach { choice ->
-                        TextButton(onClick = { selectTrack(pickerType, choice) }, modifier = Modifier.fillMaxWidth()) {
+                        TvTextButton(onClick = { selectTrack(pickerType, choice) }, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 (if (choice.selected) "●  " else "○  ") + choice.label,
                                 color = if (choice.selected) accent else Color.White,
@@ -844,7 +844,7 @@ fun VideoPlayerScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { trackPickerType = null }) { Text("Close", color = Color.White) }
+                TvTextButton(onClick = { trackPickerType = null }) { Text("Close", color = Color.White) }
             }
         )
     }

@@ -1008,12 +1008,12 @@ private fun RemoveResumeDialog(entry: ResumeEntry, onRemove: () -> Unit, onCance
             )
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Button(
+                TvButton(
                     onClick = onRemove,
                     colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent),
                     modifier = Modifier.focusRequester(removeRequester)
                 ) { Text("Remove", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-                OutlinedButton(onClick = onCancel) { Text("Cancel", color = Color.White, fontSize = 18.sp) }
+                TvOutlinedButton(onClick = onCancel) { Text("Cancel", color = Color.White, fontSize = 18.sp) }
             }
         }
     }

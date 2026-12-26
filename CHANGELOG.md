@@ -4,6 +4,7 @@ Newest first. Installation steps are in the [README](README.md).
 
 ## 23.0.x (December 2026)
 
+- **Clearer remote focus:** whatever the remote is on now turns white with dark text and grows a little, so it never blends with a chosen item or the skin color (for example Done next to a chosen language). Chosen items keep the highlight color; a focused chosen item keeps a colored ring. This applies to every button, the language and season pills, and the Movies and Series filter chips.
 - **Support MrunuTV:** Settings > Support shows PayPal and Venmo QR codes for an optional tip, with the links written out. It only opens from Settings. The README has the same links, and the repository page has a Sponsor button.
 - **Languages:** Settings > Languages lists the languages in your catalog with how many titles each has (read from title tags like "(Telugu)" and from category names). Pick the ones you watch: Home's banner and Recently Added rows show only those, Movies and Series get a "Languages: Mine / All" filter (on by default; picking a category shows all of it), categories in your languages move to the top (Live TV too), and Search lists your languages first. Titles with no language always show. Choose none for every language.
 - Copies built on a computer for testing no longer offer updates by themselves (they carry the placeholder version 23.0). Settings tiles have shorter labels so they fit the larger text.

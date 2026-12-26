@@ -160,10 +160,11 @@ private fun CycleChip(
     var focused by remember { mutableStateOf(false) }
     val look = LocalLook.current
     val bg = when {
+        focused -> FocusFill
         active -> look.accent.copy(alpha = 0.22f)
-        focused -> SurfaceFocused
         else -> SurfaceCard
     }
+    val fg = if (focused) FocusText else Color.White
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
@@ -175,17 +176,17 @@ private fun CycleChip(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) look.accent else TextMuted, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = if (focused) FocusText else if (active) look.accent else TextMuted, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(
             if (label.isBlank()) value else "$label: $value",
-            color = Color.White,
+            color = fg,
             fontSize = 15.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
         )
         if (dropdown) {
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -690,7 +691,7 @@ internal fun AppearanceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done", color = look.accent) }
+            TvTextButton(onClick = onDismiss) { Text("Done", color = look.accent) }
         }
     )
 }

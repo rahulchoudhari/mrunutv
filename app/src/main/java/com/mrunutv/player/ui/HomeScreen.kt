@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -517,7 +518,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onActiveSectionChange(null) }) {
+                        TvTextButton(onClick = { onActiveSectionChange(null) }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = AccentTeal)
                             Spacer(Modifier.width(4.dp))
                             Text("Dashboard", color = Color.White)
@@ -534,7 +535,7 @@ fun HomeScreen(
                             modifier = Modifier.width(260.dp)
                         )
                         val syncing = loadingSection == activeSection
-                        Button(
+                        TvButton(
                             onClick = { onOpenSection(activeSection, true) },
                             enabled = !syncing,
                             colors = ButtonDefaults.buttonColors(containerColor = AccentTeal, contentColor = Color(0xFF061022))
@@ -664,7 +665,7 @@ fun HomeScreen(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Error: $errorMessage", color = Color(0xFFFF8A80))
-                                    Button(onClick = { onOpenSection(activeSection, true) }) { Text("Retry") }
+                                    TvButton(onClick = { onOpenSection(activeSection, true) }) { Text("Retry") }
                                 }
                             }
                         } else if (activeSection != ContentType.LIVE) {
@@ -823,17 +824,27 @@ private fun HeaderChipButton(icon: ImageVector, label: String, onClick: () -> Un
 @Composable
 internal fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    // Focus is white (see TvButtons.kt); a chosen pill keeps a highlight-colored ring while focused.
     val bg = when {
+        focused -> FocusFill
         selected -> AccentTeal
-        focused -> SurfaceFocused
         else -> SurfaceCard
     }
-    val fg = if (selected) Color(0xFF061022) else Color.White
+    val fg = when {
+        focused -> FocusText
+        selected -> Color(0xFF061022)
+        else -> Color.White
+    }
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "pillScale")
     Box(
         modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
-            .border(BorderStroke(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent), RoundedCornerShape(18.dp))
+            .border(BorderStroke(if (focused && selected) 3.dp else 0.dp, if (focused && selected) AccentTeal else Color.Transparent), RoundedCornerShape(18.dp))
             .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick)
@@ -1024,7 +1035,7 @@ private fun MasterSearchDialog(
                     Spacer(Modifier.weight(1f))
                     Text("${allItems.size} titles", color = TextMuted, fontSize = 15.sp)
                     Spacer(Modifier.width(12.dp))
-                    TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
+                    TvTextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
                 }
                 Spacer(Modifier.height(12.dp))
                 TvSearchField(
@@ -1054,7 +1065,7 @@ private fun MasterSearchDialog(
                 when {
                     allItems.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("No catalogs loaded yet.", color = TextMuted)
-                        Button(onClick = onLoadAll) { Text("Load catalogs") }
+                        TvButton(onClick = onLoadAll) { Text("Load catalogs") }
                     }
                     query.isBlank() -> RecentSearchesPanel(
                         recentSearches = recentSearches,
@@ -1280,7 +1291,7 @@ private fun SourceDialog(
             }
         },
         confirmButton = {
-            Button(
+            TvButton(
                 enabled = complete,
                 onClick = {
                     onSave(
@@ -1298,7 +1309,7 @@ private fun SourceDialog(
             ) { Text("Save & Reload") }
         },
         dismissButton = {
-            TextButton(
+            TvTextButton(
                 onClick = onDismiss,
                 modifier = Modifier.focusRequester(cancelButton).onFocusChanged { cancelFocused = it.isFocused },
                 border = if (cancelFocused) BorderStroke(2.dp, Color.White) else null
@@ -1615,12 +1626,12 @@ private fun LanguagesDialog(
             }
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Button(
+                TvButton(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(containerColor = look.accent, contentColor = look.onAccent)
                 ) { Text("Done", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
                 if (selected.isNotEmpty()) {
-                    OutlinedButton(onClick = { onChange(emptySet()) }) { Text("All languages", color = Color.White, fontSize = 18.sp) }
+                    TvOutlinedButton(onClick = { onChange(emptySet()) }) { Text("All languages", color = Color.White, fontSize = 18.sp) }
                 }
             }
         }
